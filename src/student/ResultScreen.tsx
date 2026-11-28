@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BrandFooter, Mascot } from '../components/Brand'
+import { approvedProblemsTotalLabel, approvedTodayLabel, pendingApprovalNote, submittedProblemsText } from '../lib/homeworkBoard'
 import { KIND_EMOJI, KIND_LABEL, normalizeKind } from '../lib/kinds'
 import { splitLog } from '../lib/stats'
 import { hasTodayAcademy } from '../lib/problemsEdit'
@@ -42,6 +43,9 @@ export function ResultScreen({ student, result, reason, onHome, onAgain, busy = 
   /* 학원 공부는 훈출(등·하원)이 시작한다 — 2026-11-26 부터 여기서 학원 공부를 다시 시작하지 않는다 */
   const canAgain = kind !== 'academy'
   const totalProblems = log?.problems ?? result.total_problems
+  /* 승인 전 제출 — 방금 낸 문제 수·시간은 오늘 합계(승인된 것)와 따로 보여 준다 (2026-11-29) */
+  const submittedProblems = result.submitted_problems ?? result.problems
+  const submittedMinutes = result.submitted_minutes ?? sessionMinutes
 
   return (
     <div className="screen bg-gradient-to-b from-navy to-blue-brand text-white">
@@ -58,7 +62,7 @@ export function ResultScreen({ student, result, reason, onHome, onAgain, busy = 
 
         <div className="mt-5 w-full max-w-xs rounded-3xl bg-white/10 px-5 py-4 backdrop-blur-sm">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-white/60">{pending ? '오늘 기록(승인된 것)' : '오늘 합계'}</span>
+            <span className="text-white/60">{approvedTodayLabel(pending)}</span>
             <span className="font-bold tabular">{formatMinutes(result.total_minutes)}</span>
           </div>
           {hasSplit ? (
@@ -73,12 +77,20 @@ export function ResultScreen({ student, result, reason, onHome, onAgain, busy = 
               </div>
             </>
           ) : null}
+          {pending ? (
+            <div className="mt-2 flex items-center justify-between text-sm">
+              <span className="text-white/60">{KIND_EMOJI.homework} 방금 제출 (승인 전)</span>
+              <span className="font-bold tabular text-[#FFD9D6]">{formatMinutes(submittedMinutes)}</span>
+            </div>
+          ) : null}
           <div className="mt-2 flex items-center justify-between text-sm">
             <span className="text-white/60">푼 문제</span>
-            <span className="font-bold tabular">{result.problems}개</span>
+            <span className={`font-bold tabular ${pending ? 'text-[#FFD9D6]' : ''}`}>
+              {pending ? submittedProblemsText(submittedProblems) : `${result.problems}개`}
+            </span>
           </div>
           <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="text-white/60">오늘 문제 합계</span>
+            <span className="text-white/60">{approvedProblemsTotalLabel(pending)}</span>
             <span className="font-bold tabular">{totalProblems}개</span>
           </div>
         </div>
@@ -110,6 +122,9 @@ export function ResultScreen({ student, result, reason, onHome, onAgain, busy = 
               {reason === 'admin'
                 ? '선생님이 숙제 공부를 마무리했어요. 낸 시간·문제 수는 선생님이 확인해 승인하면 오늘 기록에 들어가요.'
                 : '공부한 페이지 사진과 문제 수를 냈어요. 선생님이 시간·문항수를 확인해 승인하면 오늘 기록에 들어가요.'}
+            </p>
+            <p className="mt-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-[11.5px] font-bold leading-snug text-white">
+              {pendingApprovalNote()}
             </p>
           </div>
         ) : null}

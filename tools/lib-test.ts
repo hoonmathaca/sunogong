@@ -238,6 +238,8 @@ import {
   HOMEWORK_REJECT_CHIPS,
   HOMEWORK_SUBMIT_GUIDE,
   approvedLine,
+  approvedProblemsTotalLabel,
+  approvedTodayLabel,
   canAddPhotos,
   countPending,
   filterSubmissions,
@@ -252,6 +254,7 @@ import {
   nextPendingSubmission,
   normalizeComment,
   normalizeReason,
+  pendingApprovalNote,
   pendingHomeworkQueue,
   photoCount,
   rejectReasonText,
@@ -267,6 +270,7 @@ import {
   submissionStatusLabel,
   submissionStudent,
   submissionSummary,
+  submittedProblemsText,
   teacherCommentText,
   toggleChip,
   verdictLabel,
@@ -1856,5 +1860,13 @@ const fakeBody = () => ({ style: { overflow: '' as string } })
   lock3.reset()
   eq('스크롤잠금: reset 은 한 번에 푼다', [body3.style.overflow, lock3.count()], ['', 0])
 }
+
+/* 숙제 제출 직후 — 「제출 N개 · 승인 전」으로 방금 낸 문제 수와 오늘 합계를 구분 (2026-11-29) */
+eq('숙제제출직후: 제출 문제 수 문구', submittedProblemsText(12), '제출 12개 · 승인 전')
+eq('숙제제출직후: 문제 수가 없으면 0개', submittedProblemsText(null), '제출 0개 · 승인 전')
+eq('숙제제출직후: 음수·소수는 정리', [submittedProblemsText(-3), submittedProblemsText(7.6)], ['제출 0개 · 승인 전', '제출 7개 · 승인 전'])
+eq('숙제제출직후: 오늘 문제 합계 줄 이름', [approvedProblemsTotalLabel(true), approvedProblemsTotalLabel(false)], ['오늘 문제 합계(승인된 것)', '오늘 문제 합계'])
+eq('숙제제출직후: 오늘 기록 줄 이름', [approvedTodayLabel(true), approvedTodayLabel(false)], ['오늘 기록(승인된 것)', '오늘 합계'])
+eq('숙제제출직후: 승인 전 안내에 합계 제외 설명', pendingApprovalNote(), '방금 낸 문제 수는 승인 전이라 ‘오늘 문제 합계’에 아직 들어가지 않았어요.')
 
 console.log(failed === 0 ? 'ALL LIB TESTS PASSED' : `${failed} FAILED`)

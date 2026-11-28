@@ -1113,6 +1113,10 @@ const homeworkChecks: [string, boolean][] = [
   ['숙제: 관리자 설명에 승인한 항목만 반영', homeworkPanelHtml.includes('승인한 항목만') && homeworkPanelHtml.includes('드래곤볼과는')],
   ['숙제: 결과 화면에 승인 대기 안내', homeworkResultHtml.includes('선생님 확인을 기다려요') && homeworkResultHtml.includes('오늘 기록에 들어가요')],
   ['숙제: 결과 화면에 오늘 기록(승인된 것)', homeworkResultHtml.includes('오늘 기록(승인된 것)')],
+  ['숙제: 결과 화면에 제출 N개 · 승인 전', homeworkResultHtml.includes('제출 12개 · 승인 전')],
+  ['숙제: 결과 화면 방금 제출 시간도 승인 전으로 구분', homeworkResultHtml.includes('방금 제출 (승인 전)') && homeworkResultHtml.includes('1시간')],
+  ['숙제: 결과 화면 오늘 문제 합계는 승인된 것', homeworkResultHtml.includes('오늘 문제 합계(승인된 것)')],
+  ['숙제: 결과 화면에 합계 제외 안내', homeworkResultHtml.includes('방금 낸 문제 수는 승인 전이라')],
   ['숙제: 관리자 탭 배지 자리', adminHtml.includes('숙제관리')],
   ['숙제: 사진 올리는 중 표시', homeworkPickerStatesHtml.includes('올리는 중…')],
   ['숙제: 사진 실패 표시', homeworkPickerStatesHtml.includes('다시 올려 주세요') && homeworkPickerStatesHtml.includes('올리지 못한 사진이 있어요')],
@@ -1167,6 +1171,7 @@ const problemChecks: [string, boolean][] = [
   ['문제 수정: 관리자 수업 종료 입력칸 max 999', endStudyHtml.includes('max="999"')],
   ['학원: 결과 화면에 공부 더 하기 없음(학원은 훈출이 시작)', !academyResultHtml.includes('공부 더 하기')],
   ['숙제: 결과 화면에 공부 더 하기는 그대로', homeworkResultHtml.includes('공부 더 하기')],
+  ['숙제: 승인 전이 아니면 구분 문구 없음', !plainResultHtml.includes('승인 전') && !academyResultHtml.includes('승인 전')],
 ]
 for (const [name, ok] of problemChecks) {
   if (!ok) failed += 1

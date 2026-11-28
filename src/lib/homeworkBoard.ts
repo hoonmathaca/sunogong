@@ -44,6 +44,32 @@ export const HOMEWORK_FILTER_LABEL: Record<HomeworkFilter, string> = {
   all: '전체',
 }
 
+/**
+ * 숙제 제출 직후 — 방금 낸 문제 수는 아직 승인 전이라 오늘 합계(승인된 것)와 다르다.
+ * 「제출 12개 · 승인 전」처럼 구분해 학생이 두 숫자를 헷갈리지 않게 보여 준다 (2026-11-29,
+ * 「훈수학」 비서 제안 · 원장님 승인).
+ */
+export function submittedProblemsText(problems: number | null | undefined): string {
+  const count = Number(problems)
+  const safe = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0
+  return `제출 ${safe}개 · 승인 전`
+}
+
+/** 승인 전 제출이 있으면 오늘 문제 합계 줄 이름에 「승인된 것」을 붙인다 */
+export function approvedProblemsTotalLabel(pending: boolean): string {
+  return pending ? '오늘 문제 합계(승인된 것)' : '오늘 문제 합계'
+}
+
+/** 승인 전 제출이 있으면 오늘 기록 줄 이름에 「승인된 것」을 붙인다 */
+export function approvedTodayLabel(pending: boolean): string {
+  return pending ? '오늘 기록(승인된 것)' : '오늘 합계'
+}
+
+/** 제출 직후 안내 — 방금 낸 문제 수가 오늘 합계에 아직 들어가지 않았음을 알린다 */
+export function pendingApprovalNote(): string {
+  return '방금 낸 문제 수는 승인 전이라 ‘오늘 문제 합계’에 아직 들어가지 않았어요.'
+}
+
 /** 승인 대기 / 승인 / 반려 */
 export function submissionStatusLabel(submission: Pick<HomeworkSubmission, 'status'>): string {
   if (submission.status === 'approved') return '승인'
