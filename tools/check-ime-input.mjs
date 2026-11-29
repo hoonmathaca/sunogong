@@ -293,6 +293,18 @@ try {
   await probeIme(student_page, 'input[placeholder="예) 3번 문제에서 막혔어요"]', '학생 질문 한 줄 메모')
   const memoCounter = await student_page.getByText('2/200').count()
   check('학생 질문 메모: 글자 수 표시가 상태를 따라옴(2/200)', memoCounter > 0)
+
+  /* 제한(200자)을 넘겨 넣으면 조합이 아닌 입력은 그 자리에서 잘린다 */
+  const trimmed = await student_page.evaluate(async () => {
+    const el = document.querySelector('input[placeholder="예) 3번 문제에서 막혔어요"]')
+    const desc = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')
+    desc.set.call(el, '가'.repeat(205))
+    el.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    await new Promise((done) => setTimeout(done, 200))
+    return { length: el.value.length }
+  })
+  check('학생 질문 메모: 200자를 넘기면 그 자리에서 자름', trimmed.length === 200, `${trimmed.length}자`)
+  check('학생 질문 메모: 잘린 뒤 글자 수 표시 200/200', (await student_page.getByText('200/200').count()) > 0)
 } finally {
   await browser.close()
   if (server) await new Promise((done) => server.close(done))
