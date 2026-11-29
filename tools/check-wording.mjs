@@ -7,6 +7,7 @@
  *   · 빌드 결과(dist/assets/*.js)에도 「출훈」 이 없다
  *   · 대신 「훈출」 안내 문구가 들어 있다(훈출에서 하원하면 자동으로 마무리돼요)
  *   · 관리자 화면(src/admin)에는 「푼 문제」·「N문제」·「문제수」 없이 「숙제」로 통일돼 있다
+ *     (2026-11-29 예외 — 랭킹 「🏠 숙제 공부 문제 수 TOP3」·「숙제 공부에서 푼 문제」 카드 한 곳만)
  *   · 학생 화면의 「지난번 푼 문제 수」 는 그대로 남아 있다 (원장님 지시)
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -41,8 +42,19 @@ const studentText = srcFiles
   .filter((path) => path.includes('/student/'))
   .map((path) => readFileSync(path, 'utf8'))
   .join('\n')
-check('관리자 화면에 「푼 문제」 없음', !adminText.includes('푼 문제'))
+/* 2026-11-29 — 랭킹 문제 카드는 원장님 지시로 「🏠 숙제 공부 문제 수 TOP3」·「숙제 공부에서 푼 문제」 하나만 예외 */
+const RANKING_PROBLEM_WORDS = ['🏠 숙제 공부 문제 수 TOP3', '숙제 공부에서 푼 문제']
+const adminTextNoRankingCard = RANKING_PROBLEM_WORDS.reduce((text, allowed) => text.split(allowed).join(''), adminText)
+check('관리자 화면에 「푼 문제」 없음(랭킹 문제 수 카드만 예외)', !adminTextNoRankingCard.includes('푼 문제'))
 check('관리자 화면에 「푼 숙제」 있음', adminText.includes('푼 숙제'))
+check(
+  '랭킹 문제 카드 「🏠 숙제 공부 문제 수 TOP3」·「숙제 공부에서 푼 문제」 있음',
+  adminText.includes('🏠 숙제 공부 문제 수 TOP3') && adminText.includes('숙제 공부에서 푼 문제'),
+)
+check(
+  '랭킹 옛 문제 카드(「푼 숙제 TOP3」·「🏫 학원 푼 숙제 TOP3」) 없음',
+  !adminText.includes('푼 숙제 TOP3') && !adminText.includes('🏫 학원 푼 숙제 TOP3'),
+)
 check('학생 화면 「지난번 푼 문제 수」 그대로', studentText.includes('지난번 푼 문제 수'))
 
 /* 2026-11-28 — 관리자 화면의 개수 표기도 「숙제」로 통일 (예전 「문제 417개」·「15문제」·「문제수」가 남지 않게)
@@ -67,6 +79,14 @@ try {
   check(`빌드 결과에 옛 표기(출훈) 없음 (${bundles.length}개 번들)`, bundleHits.length === 0, bundleHits.join(', '))
   check('빌드 결과에 「훈출」 안내 있음', bundleText.includes('훈출(등·하원)') && bundleText.includes('훈출에서 하원하면 자동으로 마무리돼요'))
   check('빌드 결과에 관리자 「푼 숙제」 있음', bundleText.includes('푼 숙제'))
+  check(
+    '빌드 결과에 랭킹 「🏠 숙제 공부 문제 수 TOP3」·「숙제 공부에서 푼 문제」 있음',
+    bundleText.includes('🏠 숙제 공부 문제 수 TOP3') && bundleText.includes('숙제 공부에서 푼 문제'),
+  )
+  check(
+    '빌드 결과에 옛 문제 카드(「푼 숙제 TOP3」·「🏫 학원 푼 숙제 TOP3」) 없음',
+    !bundleText.includes('푼 숙제 TOP3') && !bundleText.includes('🏫 학원 푼 숙제 TOP3'),
+  )
   check('빌드 결과에 학생 「지난번 푼 문제 수」 있음', bundleText.includes('지난번 푼 문제 수'))
 } catch (error) {
   check('빌드 결과 확인', false, error instanceof Error ? error.message : String(error))

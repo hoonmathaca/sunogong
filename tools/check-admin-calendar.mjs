@@ -267,12 +267,25 @@ try {
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${shotDir}/sunogong-admin-today-history-360.png`, fullPage: false })
 
-  /* 6) 랭킹 문구 */
+  /* 6) 랭킹 문구 — 문제 카드는 「🏠 숙제 공부 문제 수 TOP3」 하나만 (2026-11-29 정리) */
   await page.getByRole('button', { name: /랭킹/ }).first().click()
   await page.waitForTimeout(1500)
   const ranking = await mainText()
-  check('랭킹: 「푼 숙제」 문구', ranking.includes('학원 공부에서 푼 숙제') && ranking.includes('숙제 공부에서 푼 숙제'), ranking.slice(0, 120))
-  check('랭킹: 「푼 문제」 없음', !ranking.includes('푼 문제'))
+  check(
+    '랭킹: 「🏠 숙제 공부 문제 수 TOP3」·「숙제 공부에서 푼 문제」',
+    ranking.includes('🏠 숙제 공부 문제 수 TOP3') && ranking.includes('숙제 공부에서 푼 문제'),
+    ranking.slice(0, 120),
+  )
+  check(
+    '랭킹: 「푼 숙제 TOP3」·「🏫 학원 푼 숙제 TOP3」 카드 없음',
+    !ranking.includes('푼 숙제 TOP3') && !ranking.includes('🏫 학원 푼 숙제 TOP3') && !ranking.includes('학원 공부에서 푼 숙제'),
+  )
+  check('랭킹: 문제 카드는 하나', (ranking.match(/문제 수 TOP3/g) ?? []).length === 1)
+  check(
+    '랭킹: 공부시간 카드 3개 그대로',
+    ['전체 공부시간 TOP3', '🏫 학원 공부 TOP3', '🏠 숙제 공부 TOP3'].every((title) => ranking.includes(title)),
+    ranking.slice(0, 200),
+  )
 
   /* ── 데스크톱 1280 — 달력 배치·두 선 그래프 ─────────────────── */
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 })

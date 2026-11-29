@@ -980,6 +980,10 @@ for (const [name, ok] of statsSplitChecks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }
 
+/* 랭킹 TOP3 카드는 데이터를 받은 뒤에만 그려져 SSR 스모크에는 안 나온다.
+   2026-11-29 카드 정리(「🏠 숙제 공부 문제 수 TOP3」 하나만)는 `tools/check-wording.mjs`(src·빌드 번들)와
+   실서비스 360px 점검(`tools/check-admin-calendar.mjs`)이 확인한다. */
+
 /* 「학파 숙빨」 — 학원 파랑·숙제 빨강 통일, 관리자 탭 이름·순서, 관리자 개수 「푼 숙제」 (2026-11-28) */
 const dashboardText = plainText(dashboardHtml)
 const adminShellText = plainText(adminHtml)
