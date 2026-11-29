@@ -105,7 +105,7 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
   const [history, setHistory] = useState<api.DragonballGrant[]>([])
   const [ticketUses, setTicketUses] = useState<api.TicketUse[]>([])
   const [ticketQuery, setTicketQuery] = useState('')
-  /* 교한권 이름 찾기 — 1초 타이머·5초 새로고침이 도는 화면이라 한글 조합이 지워지지 않게 uncontrolled 로 둔다 */
+  /* 교환권 이름 찾기 — 1초 타이머·5초 새로고침이 도는 화면이라 한글 조합이 지워지지 않게 uncontrolled 로 둔다 */
   const ticketQueryField = useImeField<HTMLInputElement>({
     value: ticketQuery,
     onValueChange: setTicketQuery,
