@@ -1035,3 +1035,27 @@ select public.cleanup_stale_study_sessions();
 - 실서비스 360px **새 점검** `node tools/check-submitted-pending-wording.mjs https://sunogong.vercel.app /workspace/downloads` — **21건 전부 통과**. 오늘 학원 50분·20문제 기록이 있는 검증 학생이 숙제 25분·12문제를 내자 결과 화면이 `오늘 기록(승인된 것) 50분`·`🏫 50분`·`🏠 0분`·`🏠 방금 제출 (승인 전) 25분`·`푼 문제 제출 12개 · 승인 전`·`오늘 문제 합계(승인된 것) 20개` 로 나뉘어 보였고, 세 문구 모두 x 44~320 안(360px)에 들어왔다(가로 넘침 없음). 저장은 `pending · 25분 · 12문제`, 그날 기록은 `50분·20문제` 그대로(승인 전은 합계에 안 들어감) → 선생님 승인 뒤에야 기록이 `75분·32문제` 가 되고 홈도 `푼 문제 32개` 로 바뀐다. 검증용 학생·기록·제출·사진은 지워 **잔여 0건**.
 - 회귀(실서비스, 모두 통과·검증 데이터 0건): `check-homework-ui` **70건** · `check-homework-no-photo` **18건**(사진 0장 제출도 `제출 30개 · 승인 전`·`오늘 문제 합계(승인된 것) 0개` 로 보임).
 - 스크린샷(`downloads/`): `sunogong-submitted-pending-360.png`(제출 직후 — 제출 12개 · 승인 전 / 오늘 문제 합계(승인된 것) 20개) · `sunogong-submitted-pending-approved-360.png`(승인 뒤 홈 — 푼 문제 32개).
+
+## 23. 랭킹 TOP3 카드 정리 — 문제 카드는 「🏠 숙제 공부 문제 수 TOP3」 하나만 (2026-11-29)
+
+원장님 지시: 랭킹 화면의 문제 카드가 세 개(`푼 숙제`·`🏫 학원 푼 숙제`·`🏠 숙제 공부 푼 숙제`)라 겹쳐 보여, 앞의 두 카드를 빼고 남은 하나의 문구를 다듬었다. 화면 표시만 바뀌고 **DB·집계 함수·타이머·숙제·훈출 연동은 그대로**다.
+
+**화면** (`src/admin/RankingPanel.tsx`)
+- 뺀 카드: `푼 숙제 TOP3`(부제 `학원+숙제 합계`), `🏫 학원 푼 숙제 TOP3`(부제 `학원 공부에서 푼 숙제`).
+- 남긴 카드: 제목 `🏠 숙제 공부 문제 수 TOP3`, 부제 `숙제 공부에서 푼 문제`(값은 그대로 `N개`).
+- 집계도 숙제 공부 한 갈래만 남겼다(`homeworkProblemRanking` — `scopedProblems(stat,'homework')`·`scopedDays(stat,'homework')`). `src/lib/stats.ts` 의 `rankEntries`·`scopedProblems`·`scopedDays` 는 대시보드·다른 화면이 계속 쓰므로 손대지 않았다.
+- 기간 설명은 `공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요.` 로 — 문제 수는 이제 숙제 공부 하나뿐이라 `·푼 숙제` 를 뺐다.
+- 카드 순서는 `연속 공부 → 전체 공부시간 → 🏫 학원 공부 → 🏠 숙제 공부 → 🐉 드래곤볼 → 🏠 숙제 공부 문제 수` 다.
+- 학생 화면에는 랭킹 화면이 없다(관리자 전용) — 학생 쪽 문구는 손대지 않았다.
+
+**문구 점검 정리**
+- `tools/check-wording.mjs` — 관리자 「푼 문제」 금지 규칙에 **랭킹 문제 수 카드 두 문구만 예외**로 두고(그 두 문구를 지운 뒤 검사), 새 카드가 src·빌드 번들에 있고 옛 카드 두 개는 없는지 확인한다(14건).
+- `tools/check-admin-calendar.mjs` — 랭킹 항목을 새 카드·카드 하나·공부시간 카드 3개 그대로·옛 카드 없음으로 바꿨다(옛 `「푼 문제」 없음` 검사는 새 문구와 충돌해 삭제). 오늘 숙제공부 인원이 1명으로 고정돼 있던 `오늘 숙제공부 일괄 1명` 검사는 실제 학생 수에 따라 달라지므로 `\d+명` 으로 고쳤다.
+- `tools/ssr-smoke.tsx` — 랭킹 카드는 기록을 받은 뒤에만 그려져 SSR 스모크에는 안 나오므로, 카드 검사는 새 스크립트(실서비스)와 `check-wording` 이 맡는다는 주석만 남겼다.
+
+**검증**
+- 단위 **635건** · 스모크 **271건** · `npm run build` · `node tools/check-wording.mjs dist` **14건** 모두 통과. 새 번들 `index-Djo8dPvF.js` → https://sunogong.vercel.app 배포 확인.
+- 실서비스 360px **새 점검** `node tools/check-ranking-cards.mjs https://sunogong.vercel.app /workspace/downloads` — **10건 전부 통과**. `🏠 숙제 공부 문제 수 TOP3` 카드가 정확히 1개, 부제 `숙제 공부에서 푼 문제`, `푼 숙제 TOP3`·`🏫 학원 푼 숙제 TOP3`·`학원 공부에서 푼 숙제` 없음, 공부시간 카드 3개·연속·드래곤볼 카드 그대로, 가로 넘침 없음(document/body `scrollWidth` 360), 카드가 x 41~205 안. **화면만 읽는 점검이라 학생·기록을 만들지도 지우지도 않는다.**
+- 스크린샷(`downloads/`): `sunogong-ranking-cleaned-360.png`(랭킹 전체 — 카드 6개) · `sunogong-ranking-problem-card-360.png`(문제 수 카드).
+- 회귀 `node tools/check-admin-calendar.mjs` **45건 통과**(랭킹 4건 포함·360/1280), 검증 학생 2명·기록·지급은 지워 남은 데이터 0건(`students` 55명, `study_logs`·`study_sessions`·`homework_submissions` 고아 행 0건 확인).
+- 스크린샷에서 보인 것(이번 변경과 무관, 남겨 둠): 🐉 드래곤볼 카드는 줄 오른쪽에 용·성구 설명이 길어 360px 에서 학생 이름이 `양·`·`김·` 처럼 한 글자로 잘린다. 필요하면 다음에 이름 폭을 먼저 주고 설명을 다음 줄로 내리는 식으로 손보면 된다.

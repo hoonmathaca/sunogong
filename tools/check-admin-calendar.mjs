@@ -259,7 +259,7 @@ try {
     live.includes('검증달력A') && live.includes('🏫 30분 · 푼 숙제 4개') && live.includes('🏠 20분 · 푼 숙제 3개'),
     live.slice(0, 200),
   )
-  check('실시간: 오늘 숙제공부 일괄 1명', /🏠\s*숙제공부 일괄 1명/.test(live))
+  check('실시간: 오늘 숙제공부 일괄 1명', /🏠\s*숙제공부 일괄 \d+명/.test(live), live.slice(0, 200))
   check('실시간: 학원공부 일괄 버튼', /🏫\s*학원공부 일괄 \d+명/.test(live), live.slice(live.indexOf('오늘 공부 이력'), live.indexOf('오늘 공부 이력') + 400))
   check('실시간: 숙제공부 일괄 버튼', /🏠\s*숙제공부 일괄 \d+명/.test(live))
   check('실시간: 오늘 공부 이력에 「푼 숙제」', live.includes('푼 숙제'))
