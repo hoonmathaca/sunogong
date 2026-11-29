@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useImeField } from '../components/ImeField'
 import { Dragonball, KintounCloud } from '../components/KintounCloud'
 import { CandyPickModal } from './CandyPickModal'
 import { Modal } from '../components/Modal'
@@ -134,6 +135,12 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
 
   const [nicknameOpen, setNicknameOpen] = useState(false)
   const [nicknameInput, setNicknameInput] = useState('')
+  /* 근두운 닉네임 — 1초/15초 타이머가 도는 카드 안이라 한글 조합이 지워지지 않게 uncontrolled 로 둔다 */
+  const nicknameField = useImeField<HTMLInputElement>({
+    value: nicknameInput,
+    onValueChange: setNicknameInput,
+    maxLength: NICKNAME_MAX,
+  })
   const [nicknameError, setNicknameError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -741,13 +748,12 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
           닉네임 (최대 {NICKNAME_MAX}자)
         </label>
         <input
-          id="nickname-input"
-          value={nicknameInput}
-          maxLength={NICKNAME_MAX}
-          onChange={(event) => {
-            setNicknameInput(event.target.value)
+          {...nicknameField}
+          onInput={(event) => {
+            nicknameField.onInput(event)
             setNicknameError(null)
           }}
+          id="nickname-input"
           onKeyDown={(event) => {
             if (event.key === 'Enter') void saveNickname(nicknameInput)
           }}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useImeField } from '../components/ImeField'
 import { Spinner } from '../components/Keypad'
 import { PhotoCaptureButton } from '../components/PhotoCaptureButton'
 import { PhotoInputButton } from '../components/PhotoInputButton'
@@ -41,6 +42,12 @@ export function QuestionAskForm({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  /* 한 줄 메모 — 한글 조합 중 타이머 리렌더링에 글자가 지워지지 않게 uncontrolled 로 둔다 */
+  const memoField = useImeField<HTMLInputElement>({
+    value: memo,
+    onValueChange: setMemo,
+    maxLength: QUESTION_MEMO_MAX,
+  })
 
   useEffect(() => {
     onBusyChange?.(busy || preparing)
@@ -209,10 +216,8 @@ export function QuestionAskForm({
       <label className="block">
         <span className="text-[12px] font-bold text-navy/60">한 줄 메모 (선택)</span>
         <input
+          {...memoField}
           type="text"
-          value={memo}
-          maxLength={QUESTION_MEMO_MAX}
-          onChange={(event) => setMemo(event.target.value)}
           placeholder="예) 3번 문제에서 막혔어요"
           className="mt-1 w-full rounded-xl border border-blue-line bg-white px-3 py-2.5 text-[14px] text-navy placeholder:text-navy/30 focus:outline-none focus:ring-2 focus:ring-blue-brand/30"
         />

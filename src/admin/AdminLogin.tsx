@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BrandFooter, LogoFull } from '../components/Brand'
+import { useImeField } from '../components/ImeField'
 import { ADMIN_PASSWORD } from '../lib/supabase'
 
 interface AdminLoginProps {
@@ -12,6 +13,8 @@ export function AdminLogin({ onSuccess, onBack }: AdminLoginProps): JSX.Element 
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [shake, setShake] = useState(0)
+  /* 비밀번호 입력칸도 한글 조합·재렌더링에 글자가 지워지지 않게 uncontrolled 로 둔다 */
+  const valueField = useImeField<HTMLInputElement>({ value, onValueChange: setValue })
 
   const submit = () => {
     if (value.trim() === ADMIN_PASSWORD) {
@@ -40,13 +43,13 @@ export function AdminLogin({ onSuccess, onBack }: AdminLoginProps): JSX.Element 
           }}
         >
           <input
+            {...valueField}
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
-            value={value}
-            onChange={(event) => {
+            onInput={(event) => {
               setError(null)
-              setValue(event.target.value)
+              valueField.onInput(event)
             }}
             placeholder="••••"
             className="w-full rounded-2xl border-2 border-blue-line bg-white px-4 py-3 text-center text-[24px] font-bold tracking-[0.4em] text-navy focus:border-navy focus:outline-none"

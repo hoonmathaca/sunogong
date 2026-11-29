@@ -1,3 +1,4 @@
+import { useImeField } from '../components/ImeField'
 import { HOMEWORK_COMMENT_MAX, HOMEWORK_PRAISE_CHIPS, toggleChip } from '../lib/homeworkBoard'
 
 /**
@@ -16,6 +17,13 @@ export function PraiseEditor({
   /** 하나라도 승인하는지 (false 면 모두 반려라 칸을 잠근다) */
   approved?: boolean
 }): JSX.Element {
+  /* 한글 조합 중 글자가 지워지지 않게 uncontrolled — 글자 수 제한은 조합이 끝난 뒤에 적용한다 */
+  const commentField = useImeField<HTMLTextAreaElement>({
+    value,
+    onValueChange: onChange,
+    maxLength: HOMEWORK_COMMENT_MAX,
+  })
+
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
@@ -48,8 +56,7 @@ export function PraiseEditor({
         })}
       </div>
       <textarea
-        value={value}
-        onChange={(event) => onChange(event.target.value.slice(0, HOMEWORK_COMMENT_MAX))}
+        {...commentField}
         rows={2}
         disabled={!approved}
         placeholder="예: 풀이가 꼼꼼해요! 다음에도 이렇게 해봐요."

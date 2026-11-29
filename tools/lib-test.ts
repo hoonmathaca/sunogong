@@ -276,6 +276,7 @@ import {
   verdictLabel,
 } from '../src/lib/homeworkBoard'
 import { pickQuote, QUOTES } from '../src/lib/quotes'
+import { commitImeValue, shouldTrimNow } from '../src/lib/imeInput'
 import { friendlyError } from '../src/lib/api'
 import {
   addLogToDaySum,
@@ -1868,5 +1869,18 @@ eq('숙제제출직후: 음수·소수는 정리', [submittedProblemsText(-3), s
 eq('숙제제출직후: 오늘 문제 합계 줄 이름', [approvedProblemsTotalLabel(true), approvedProblemsTotalLabel(false)], ['오늘 문제 합계(승인된 것)', '오늘 문제 합계'])
 eq('숙제제출직후: 오늘 기록 줄 이름', [approvedTodayLabel(true), approvedTodayLabel(false)], ['오늘 기록(승인된 것)', '오늘 합계'])
 eq('숙제제출직후: 승인 전 안내에 합계 제외 설명', pendingApprovalNote(), '방금 낸 문제 수는 승인 전이라 ‘오늘 문제 합계’에 아직 들어가지 않았어요.')
+
+/* 한글 조합(IME) 중 글자가 지워지지 않게 — 글자 수는 조합이 끝난 뒤에 자른다 (2026-11-29) */
+eq('IME: 제한 안이면 그대로', commitImeValue('타자', 200), '타자')
+eq('IME: 제한을 넘으면 자른다', [commitImeValue('타자', 1), commitImeValue('아홉글자제한', 3)], ['타', '아홉글'])
+eq('IME: 제한 없으면 그대로', [commitImeValue('타자'), commitImeValue('타자', undefined)], ['타자', '타자'])
+eq('IME: 조합 중에는 자르지 않는다', shouldTrimNow(true, '타자타자', 2), false)
+eq('IME: 조합이 끝나면 자른다', shouldTrimNow(false, '타자타자', 2), true)
+eq('IME: 넘지 않으면 안 자른다', [shouldTrimNow(false, '타자', 2), shouldTrimNow(false, '타자', 200)], [false, false])
+eq(
+  'IME: 이모지를 반토막으로 남기지 않는다',
+  [commitImeValue('타😀자', 2), commitImeValue('😀😀', 1)],
+  ['타', ''],
+)
 
 console.log(failed === 0 ? 'ALL LIB TESTS PASSED' : `${failed} FAILED`)

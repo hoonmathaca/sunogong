@@ -443,6 +443,7 @@ const cases: [string, () => JSX.Element][] = [
   ['HomeworkPanel(관리자 숙제관리)', () => <HomeworkPanel />],
   ['PraiseEditor(선생님 칭찬 한마디)', () => <PraiseEditor value="" onChange={() => {}} />],
   ['PraiseEditor(모두 반려)', () => <PraiseEditor value="" onChange={() => {}} approved={false} />],
+  ['PraiseEditor(적어 둔 한마디)', () => <PraiseEditor value="풀이가 꼼꼼해요" onChange={() => {}} />],
   [
     'HomeworkSubmissionRow(선생님 한마디)',
     () => (
@@ -1078,6 +1079,7 @@ const homeworkRowHtml = rendered['HomeworkSubmissionRow(선생님 한마디)'] ?
 const homeworkRejectedRowHtml = rendered['HomeworkSubmissionRow(반려)'] ?? ''
 const praiseHtml = rendered['PraiseEditor(선생님 칭찬 한마디)'] ?? ''
 const praiseLockedHtml = rendered['PraiseEditor(모두 반려)'] ?? ''
+const praiseFilledHtml = rendered['PraiseEditor(적어 둔 한마디)'] ?? ''
 /* 사진 input 태그 — 카메라(바로 찍기) / 앨범 */
 const cameraInputTag = homeworkPickerHtml.match(/<input[^>]*data-photo-input="camera"[^>]*>/)?.[0] ?? ''
 const albumInputTag = homeworkPickerHtml.match(/<input[^>]*data-photo-input="album"[^>]*>/)?.[0] ?? ''
@@ -1133,6 +1135,8 @@ const homeworkChecks: [string, boolean][] = [
   ['숙제: 관리자 칭찬 칩 다섯 개', ['풀이가 꼼꼼해요', '글씨가 깔끔해요', '어려운 문제 잘 고민했어요', '꾸준히 잘하고 있어요', '스스로 잘 풀었어요'].every((chip) => praiseHtml.includes(chip))],
   ['숙제: 칭찬 칸 안내(선택·비우면 그대로 승인)', praiseHtml.includes('선생님 칭찬 한마디') && praiseHtml.includes('비워 두면 한마디 없이 예전처럼 승인돼요')],
   ['숙제: 모두 반려면 칭찬칸 잠금·안내', praiseLockedHtml.includes('모두 반려하면 칭찬 한마디는 저장되지 않아요') && praiseLockedHtml.includes('disabled')],
+  /* 2026-11-29 한글 입력(IME) 수정 — 입력칸은 uncontrolled(defaultValue)라 처음 값이 그대로 그려져야 한다 */
+  ['숙제: 적어 둔 칭찬이 입력칸에 그대로', praiseFilledHtml.includes('풀이가 꼼꼼해요') && !praiseFilledHtml.includes('value="풀이가 꼼꼼해요"')],
 ]
 for (const [name, ok] of homeworkChecks) {
   if (!ok) failed += 1

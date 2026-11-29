@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useImeField } from '../components/ImeField'
 import { Modal } from '../components/Modal'
 import { PhotoPager } from '../components/PhotoPager'
 import { Spinner } from '../components/Keypad'
@@ -122,6 +123,13 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
   const patchReview = (patch: Partial<ReviewState>) => {
     setReview((current) => (current ? { ...current, ...patch } : current))
   }
+
+  /* 반려 사유 메모 — 한글 조합 중 화면이 다시 그려져도 글자가 지워지지 않게 uncontrolled 로 둔다 */
+  const reasonField = useImeField<HTMLTextAreaElement>({
+    value: review?.reason ?? '',
+    onValueChange: (reason) => patchReview({ reason }),
+    maxLength: HOMEWORK_REASON_MAX,
+  })
 
   const save = async () => {
     if (!review || saving) return
@@ -495,8 +503,7 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
                 ))}
               </div>
               <textarea
-                value={review.reason}
-                onChange={(event) => patchReview({ reason: event.target.value.slice(0, HOMEWORK_REASON_MAX) })}
+                {...reasonField}
                 rows={2}
                 placeholder="예: 풀이 과정이 보이지 않아요. 다시 풀어서 사진을 올려주세요."
                 className="mt-1.5 w-full resize-none rounded-xl border border-blue-line px-3 py-2 text-[12px] text-navy focus:outline-none focus:ring-2 focus:ring-blue-brand/30"

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useImeField } from '../components/ImeField'
 import { ImageViewer } from '../components/ImageViewer'
 import { Spinner } from '../components/Keypad'
 import { Modal } from '../components/Modal'
@@ -75,6 +76,12 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const [toast, setToast] = useState<string | null>(null)
   const previewUrlRef = useRef<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  /* 답변 글 — 한글 조합 중 화면이 다시 그려져도 조합 글자가 지워지지 않게 uncontrolled 로 둔다 */
+  const answerField = useImeField<HTMLTextAreaElement>({
+    value: editor?.answer ?? '',
+    onValueChange: (answer) => setEditor((prev) => (prev ? { ...prev, answer } : prev)),
+    maxLength: QUESTION_ANSWER_MAX,
+  })
 
   const fileRef = useRef<HTMLInputElement | null>(null)
 
@@ -563,10 +570,8 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
             <label className="block">
               <span className="text-[12px] font-bold text-navy/60">답변 글</span>
               <textarea
-                value={editor.answer}
-                onChange={(event) => setEditor((prev) => (prev ? { ...prev, answer: event.target.value } : prev))}
+                {...answerField}
                 rows={5}
-                maxLength={QUESTION_ANSWER_MAX}
                 placeholder="예) 3번은 분모를 먼저 통분하면 돼요. 아래 풀이 사진을 봐요!"
                 className="mt-1 w-full resize-y rounded-xl border border-blue-line bg-white px-3 py-2.5 text-[13.5px] leading-relaxed text-navy placeholder:text-navy/30 focus:outline-none focus:ring-2 focus:ring-blue-brand/30"
               />

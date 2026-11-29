@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useImeField } from '../components/ImeField'
 import { Modal } from '../components/Modal'
 import { Dragonball } from '../components/KintounCloud'
 import * as api from '../lib/kintoun'
@@ -104,6 +105,11 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
   const [history, setHistory] = useState<api.DragonballGrant[]>([])
   const [ticketUses, setTicketUses] = useState<api.TicketUse[]>([])
   const [ticketQuery, setTicketQuery] = useState('')
+  /* 교한권 이름 찾기 — 1초 타이머·5초 새로고침이 도는 화면이라 한글 조합이 지워지지 않게 uncontrolled 로 둔다 */
+  const ticketQueryField = useImeField<HTMLInputElement>({
+    value: ticketQuery,
+    onValueChange: setTicketQuery,
+  })
   const [useTarget, setUseTarget] = useState<UseTarget | null>(null)
   const [using, setUsing] = useState(false)
   const [useError, setUseError] = useState<string | null>(null)
@@ -579,8 +585,7 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
             교환권을 가진 학생 {ticketStudentCount}명
           </span>
           <input
-            value={ticketQuery}
-            onChange={(event) => setTicketQuery(event.target.value)}
+            {...ticketQueryField}
             placeholder="이름으로 찾기"
             className="ml-auto w-32 rounded-xl border border-blue-line bg-white px-2.5 py-1.5 text-[12px] font-semibold text-navy focus:outline-none focus:ring-2 focus:ring-blue-brand/30"
           />
