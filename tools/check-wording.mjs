@@ -56,6 +56,8 @@ check(
   !adminText.includes('푼 숙제 TOP3') && !adminText.includes('🏫 학원 푼 숙제 TOP3'),
 )
 check('학생 화면 「지난번 푼 문제 수」 그대로', studentText.includes('지난번 푼 문제 수'))
+/* 2026-11-29 — 랭킹 「이미지로 저장」 버튼 제거 (훈출 PDF 사용) */
+check('관리자 화면에 옛 「이미지로 저장」 버튼 없음', !adminText.includes('이미지로 저장'))
 
 /* 2026-11-28 — 관리자 화면의 개수 표기도 「숙제」로 통일 (예전 「문제 417개」·「15문제」·「문제수」가 남지 않게)
    주석(/** *\/·//)은 화면에 안 나오므로 빼고 본다. */
@@ -88,6 +90,7 @@ try {
     !bundleText.includes('푼 숙제 TOP3') && !bundleText.includes('🏫 학원 푼 숙제 TOP3'),
   )
   check('빌드 결과에 학생 「지난번 푼 문제 수」 있음', bundleText.includes('지난번 푼 문제 수'))
+  check('빌드 결과에 옛 「이미지로 저장」 없음', !bundleText.includes('이미지로 저장') && !bundleText.includes('html2canvas'))
 } catch (error) {
   check('빌드 결과 확인', false, error instanceof Error ? error.message : String(error))
 }

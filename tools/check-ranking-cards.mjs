@@ -3,6 +3,8 @@
  *   node tools/check-ranking-cards.mjs [url] [스크린샷 폴더]
  *
  * 확인하는 것 (2026-11-29 원장님 지시)
+ *   · `이미지로 저장` 버튼이 없다 (훈출 PDF 사용으로 제거)
+ *   · `새로고침` 버튼·기간 선택 4개(`이번 달`·`지난달`·`월 선택`·`전체 누적`)·학년 선택은 그대로다
  *   · `푼 숙제 TOP3`(학원+숙제 합계) 카드가 없다
  *   · `🏫 학원 푼 숙제 TOP3` 카드가 없다
  *   · `🏠 숙제 공부 문제 수 TOP3` 카드가 하나 있고 부제가 `숙제 공부에서 푼 문제` 다
@@ -90,11 +92,27 @@ try {
     main.slice(0, 160),
   )
 
+  check(
+    '랭킹: 옛 「이미지로 저장」 버튼 없음',
+    !main.includes('이미지로 저장') && (await page.getByRole('button', { name: /이미지로 저장/ }).count()) === 0,
+  )
+  check('랭킹: 「새로고침」 버튼 그대로', await page.getByRole('button', { name: '새로고침' }).isVisible().catch(() => false))
+  check(
+    '랭킹: 기간 선택 4개 그대로',
+    ['이번 달', '지난달', '월 선택', '전체 누적'].every((label) => main.includes(label)),
+  )
+  check('랭킹: 학년 선택 그대로', await page.getByLabel('학년').isVisible().catch(() => false))
+
   const overflow = await page.evaluate(() => ({
     doc: document.documentElement.scrollWidth,
     body: document.body.scrollWidth,
   }))
   check('랭킹: 360px 가로 넘침 없음', overflow.doc <= 360 && overflow.body <= 360, JSON.stringify(overflow))
+
+  /* 상단(기간·새로고침) 레이아웃 — 저장 버튼이 빠진 첫 화면 */
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: `${shotDir}/sunogong-ranking-no-save-btn-360.png` })
 
   /* 문제 수 카드가 화면 안에 들어오도록 스크롤한 뒤, 랭킹 전체를 한 장으로 */
   await page.getByText('🏠 숙제 공부 문제 수 TOP3', { exact: true }).first().scrollIntoViewIfNeeded()

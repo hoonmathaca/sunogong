@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { downloadBlob, todayStamp } from '../lib/csv'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { matchesGradeFilter, normalizeGrade, type GradeFilter } from '../lib/grades'
 import * as api from '../lib/api'
 import {
@@ -70,9 +69,7 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
   const [logs, setLogs] = useState<StudyLog[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const captureRef = useRef<HTMLDivElement>(null)
 
   const { start, end, label } = useMemo(() => periodRange(period, pickedMonth, today), [period, pickedMonth, today])
 
@@ -138,28 +135,6 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     [stats],
   )
 
-  const saveImage = async () => {
-    if (!captureRef.current || saving) return
-    setSaving(true)
-    try {
-      const { default: html2canvas } = await import('html2canvas')
-      const canvas = await html2canvas(captureRef.current, {
-        backgroundColor: '#ffffff',
-        scale: 2,
-        useCORS: true,
-        logging: false,
-      })
-      canvas.toBlob((blob) => {
-        if (blob) downloadBlob(`선오공_랭킹_${label.replace(/\s/g, '')}_${todayStamp()}.png`, blob)
-      }, 'image/png')
-    } catch (captureError) {
-      console.error('[sunogong] 랭킹 이미지 저장 실패:', captureError)
-      setError('이미지로 저장하지 못했어요. 화면 캡처를 이용해 주세요.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   const renderRanking = (
     title: string,
     subtitle: string,
@@ -214,14 +189,9 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
         title="기간"
         description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요."
         actions={
-          <>
-            <button type="button" className="btn-ghost border border-blue-line" onClick={() => setRefreshKey((n) => n + 1)}>
-              새로고침
-            </button>
-            <button type="button" className="btn-navy px-4 py-2 text-[12px]" onClick={() => void saveImage()} disabled={saving}>
-              {saving ? '저장 중…' : '이미지로 저장'}
-            </button>
-          </>
+          <button type="button" className="btn-ghost border border-blue-line" onClick={() => setRefreshKey((n) => n + 1)}>
+            새로고침
+          </button>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -261,7 +231,7 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
       ) : filtered.length === 0 ? (
         <EmptyBlock message="조건에 맞는 학생이 없어요." />
       ) : (
-        <div ref={captureRef} className="space-y-3 rounded-3xl bg-white p-3 sm:p-4">
+        <div className="space-y-3 rounded-3xl bg-white p-3 sm:p-4">
           <div className="rounded-2xl bg-navy px-5 py-4 text-white">
             <p className="text-[11px] font-semibold text-white/60">선오공 랭킹</p>
             <p className="mt-1 text-[26px] font-extrabold leading-tight">{label}</p>
