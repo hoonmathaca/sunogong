@@ -1058,4 +1058,24 @@ select public.cleanup_stale_study_sessions();
 - 실서비스 360px **새 점검** `node tools/check-ranking-cards.mjs https://sunogong.vercel.app /workspace/downloads` — **10건 전부 통과**. `🏠 숙제 공부 문제 수 TOP3` 카드가 정확히 1개, 부제 `숙제 공부에서 푼 문제`, `푼 숙제 TOP3`·`🏫 학원 푼 숙제 TOP3`·`학원 공부에서 푼 숙제` 없음, 공부시간 카드 3개·연속·드래곤볼 카드 그대로, 가로 넘침 없음(document/body `scrollWidth` 360), 카드가 x 41~205 안. **화면만 읽는 점검이라 학생·기록을 만들지도 지우지도 않는다.**
 - 스크린샷(`downloads/`): `sunogong-ranking-cleaned-360.png`(랭킹 전체 — 카드 6개) · `sunogong-ranking-problem-card-360.png`(문제 수 카드).
 - 회귀 `node tools/check-admin-calendar.mjs` **45건 통과**(랭킹 4건 포함·360/1280), 검증 학생 2명·기록·지급은 지워 남은 데이터 0건(`students` 55명, `study_logs`·`study_sessions`·`homework_submissions` 고아 행 0건 확인).
-- 스크린샷에서 보인 것(이번 변경과 무관, 남겨 둠): 🐉 드래곤볼 카드는 줄 오른쪽에 용·성구 설명이 길어 360px 에서 학생 이름이 `양·`·`김·` 처럼 한 글자로 잘린다. 필요하면 다음에 이름 폭을 먼저 주고 설명을 다음 줄로 내리는 식으로 손보면 된다.
+- 스크린샷에서 보인 것(이번 변경과 무관, 남겨 둠): 🐉 드래곤볼 카드는 줄 오른쪽에 용·성구 설명이 길어 360px 에서 학생 이름이 `양·`·`김·` 처럼 한 글자로 잘린다. 필요하면 다음에 이름 폭을 먼저 주고 설명을 다음 줄로 내리는 식으로 손보면 된다. → **24번에서 고쳤다.**
+
+## 24. 🐉 드래곤볼 TOP3 카드 — 360px 에서 학생 이름이 한 글자로 잘리던 문제 (2026-11-29)
+
+원장님 지시: 랭킹의 `🐉 드래곤볼 TOP3` 카드가 360px 모바일 폭에서 이름을 `양·`, `김·` 처럼 한 글자만 보여 준다. 이름을 먼저 넉넉히 보이게 하고, `🐲 일반용 0마리(0/7색) · 🌈 무지개용 0마리` 설명은 아랫줄로 내려 이름을 밀어내지 않게 고쳐 달라.
+
+**원인** — `renderRanking` 의 한 줄(`li`)이 `flex` 인데 이름만 `min-w-0 flex-1 truncate` 이고 설명(`note`)이 `shrink-0` 이라, 설명(약 189px)이 폭을 다 차지해 278px 줄에서 이름 칸이 **17px** 로 줄었다(실서비스 360px 실측). 설명은 그대로 한 줄에 남아 이름만 잘렸다.
+
+**화면** (`src/admin/RankingPanel.tsx` 의 `renderRanking` — 이 함수 하나만 고쳤다)
+- 한 줄을 두 줄로 나눴다 — 윗줄: 순위 배지 · 이름(학년·닉네임 포함) · 오른쪽 개수 배지(`8개`). 아랫줄: `🐲 일반용 …·🌈 무지개용 …` 설명(`note` 가 있는 카드만).
+- 설명은 `ml-[34px]`(배지 24px + 간격 10px)로 이름 시작선에 맞추고 `break-keep` 으로 단어 중간에서 끊기지 않게 했다. `mt-0.5`·`leading-snug`.
+- 이름 칸은 그대로 `min-w-0 flex-1 truncate` — 360px 실측 **216px**(예전 17px). 개수 배지는 `shrink-0` 으로 윗줄 오른쪽 제자리.
+- `note` 를 안 쓰는 다른 카드(연속 공부·전체/🏫 학원/🏠 숙제 공부시간·🏠 숙제 공부 문제 수)는 예전과 똑같이 한 줄로 보인다(같은 함수, 두 번째 줄이 없을 뿐). DB·집계·타이머·숙제·훈출 연동은 손대지 않았다.
+
+**검증**
+- 단위 **635건** · 스모크 **271건** · `npm run build` · `node tools/check-wording.mjs dist` **14건** 모두 통과. 새 번들 `index-1jK3yUS3.js`.
+- 실서비스 360px **새 점검** `node tools/check-dragonball-card.mjs https://sunogong.vercel.app /workspace/downloads` — **24건 전부 통과**(학생 4명). 실제 학생 카드에서 이름이 `양선우 중2 (최 크리스탈이~)`·`김나현 중1`·`김도혁 중2 (크림이형)`·`류이안 초6 (☃)` 로 **잘리지 않고 전부** 보이고(`scrollWidth = clientWidth = 216`), 설명은 이름 아랫줄(`note.y ≥ name.y + name.h`)로 내려가 카드 폭 안(x 75~319)에 들어오고, 개수 `8개·7개·6개·6개` 배지는 윗줄 오른쪽(끝 x 319) 그대로, 가로 넘침 없음(document/body `scrollWidth` 360). **화면만 읽는 점검이라 학생·기록을 만들지도 지우지도 않는다.**
+- 회귀(실서비스 360px, 모두 통과): `node tools/check-ranking-cards.mjs` **10건** — 문제 수 카드 1개·공부시간 카드 3개·연속/드래곤볼 카드 그대로·가로 넘침 없음.
+- 스크린샷(`downloads/`): `sunogong-dragonball-top3-fixed-360.png`(카드만 — 이름 넷 다 보임) · `sunogong-ranking-dragonball-full-360.png`(랭킹 전체 7개 카드, 다른 카드 그대로).
+- 남은 데이터: 학생 55명·기록·세션·제출 건수 변경 없음(점검 스크립트는 읽기만 함).
+

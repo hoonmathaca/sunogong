@@ -179,25 +179,28 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
       ) : (
         <ol className="mt-3 space-y-1.5">
           {entries.map((entry) => (
-            <li key={entry.student.id} className="flex items-center gap-2.5">
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                  MEDALS[entry.rank - 1] ?? 'bg-blue-soft text-navy/70'
-                }`}
-              >
-                {entry.rank}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-navy">
-                {entry.student.name}
-                <span className="ml-1 text-[10px] font-medium text-navy/40">{entry.student.grade}</span>
-                {normalizeNickname(entry.student.nickname) ? (
-                  <span className="ml-1 text-[10px] font-semibold text-[#8A5400]/70">({displayNickname(entry.student.nickname)})</span>
-                ) : null}
-              </span>
+            <li key={entry.student.id}>
+              {/* 이름이 먼저 넉넉히 보이게 — 설명(note)은 아랫줄로 내려 이름을 밀어내지 않는다 */}
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                    MEDALS[entry.rank - 1] ?? 'bg-blue-soft text-navy/70'
+                  }`}
+                >
+                  {entry.rank}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-navy">
+                  {entry.student.name}
+                  <span className="ml-1 text-[10px] font-medium text-navy/40">{entry.student.grade}</span>
+                  {normalizeNickname(entry.student.nickname) ? (
+                    <span className="ml-1 text-[10px] font-semibold text-[#8A5400]/70">({displayNickname(entry.student.nickname)})</span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 text-[12px] font-extrabold tabular text-blue-brand">{format(entry.value, entry)}</span>
+              </div>
               {note ? (
-                <span className="shrink-0 text-[10px] font-bold text-[#B07200]/70">{note(entry)}</span>
+                <p className="ml-[34px] mt-0.5 break-keep text-[10px] font-bold leading-snug text-[#B07200]/70">{note(entry)}</p>
               ) : null}
-              <span className="shrink-0 text-[12px] font-extrabold tabular text-blue-brand">{format(entry.value, entry)}</span>
             </li>
           ))}
         </ol>
