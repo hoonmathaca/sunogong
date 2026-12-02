@@ -1208,7 +1208,7 @@ select public.cleanup_stale_study_sessions();
 ### 28-3. 검증 (2026-12-02)
 
 - 단위 **675건** 통과(질문방 계산 24건 추가 — 제목 정리·40자·메모/날짜 폴백·공개 기준·정렬·검색 공백/대소문자·배지·시각).
-- 화면 스모크 **280건/39개 화면** 통과(`QuestionRoomScreen`·`QuestionRoomDetailView` 추가 — 홈 카드가 질문하기 위인지, 상세에 질문자 이름이 없는지 포함), `npm run build`, `node tools/check-wording.mjs` 통과.
+- 화면 스모크 **280건(55개 화면 + 225건 점검)** 통과(`QuestionRoomScreen`·`QuestionRoomDetailView` 추가 — 홈 카드가 질문하기 위인지, 상세에 질문자 이름이 없는지 포함), `npm run build`, `node tools/check-wording.mjs` 통과.
 - **실서비스** `https://sunogong.vercel.app` (새 번들 `index-qSDFjjja.js`) 360×780:
   - `node tools/check-question-room.mjs` **49건 통과** — 관리자 답변 창 제목(메모로 미리 채움)·공개 기본 ON → 제목·영상/사진 저장 → 배지 `공개중 · …` → 홈 카드 `3개`(질문하기 위) → 목록 3개·영상/사진 표시·이름 없음 → 검색(공백 무시·일부·결과 없음) → 상세에서 문제 사진 로드·**영상 재생(currentTime 0.70초)**·해설지 사진 로드 → 가리기(공개 해제·시각 지움·제목 유지·배지 `공개 안 함`·홈 2개·목록에서 내려감) → 다시 공개 → **답변 8일 지난 공개 질문을 `지금 정리`로 삭제(파일까지)** → 홈 3개. 검증 학생·질문·Storage 파일은 지워 **남은 0건**.
   - `node tools/check-student-exit.mjs` **19건 통과** — 첫 뒤로가기 안내(2초 뒤 사라짐), 2초 안 두 번째로 코드 화면 종료·저장 학생 삭제, 질문하기/질문방 목록/상세 뒤로가기가 앱을 닫지 않고 홈·목록으로, 안내만으로 공부 세션·기록을 만들지 않음. 검증 학생·질문 **0건**.
