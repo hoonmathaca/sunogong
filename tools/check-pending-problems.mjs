@@ -79,7 +79,7 @@ await run(
     .insert({ student_id: studentA.id, date: today, minutes: 30, problems: 0, academy_minutes: 30, academy_problems: 0 }),
 )
 
-/* ── 검증용 학생 B — 숙제 공부 승인 대기(문제 수 미입력) ────────────────── */
+/* ── 검증용 학생 B — 숙제 공부가 60분 자동 종료되어 승인 대기(문제 수 미입력) ── */
 const studentB = await makeStudent('ZZ검증숙제대기')
 const homeworkSession = await run(
   supabase
@@ -87,17 +87,23 @@ const homeworkSession = await run(
     .insert({
       student_id: studentB.id,
       kind: 'homework',
-      status: 'running',
-      started_at: iso(12 * 60_000),
-      last_heartbeat_at: iso(1 * 60_000),
+      status: 'paused',
+      started_at: iso(101 * 60_000),
+      paused_at: iso(62 * 60_000),
+      last_heartbeat_at: iso(62 * 60_000),
+      paused_seconds: 0,
       date: today,
     })
     .select('id')
     .single(),
 )
-/* 문제 수 없이 마무리 → 승인 대기 제출(submitted_problems=null)이 만들어진다 */
-const closed = await run(supabase.rpc('finish_session', { p_session_id: homeworkSession.id, p_problems: 0 }))
-check('준비: 숙제 승인 대기 제출', closed?.pending_approval === true, JSON.stringify(closed?.submission_id ?? closed))
+/* 쉬는 지 60분 초과 → 자동 종료 → 문제 수 없는 승인 대기 제출(submitted_problems=null) */
+const closed = await run(supabase.rpc('auto_end_paused_session', { p_session_id: homeworkSession.id }))
+check(
+  '준비: 숙제 승인 대기 제출',
+  closed?.session?.status === 'finished' && closed?.problems_pending === true,
+  JSON.stringify({ status: closed?.session?.status, pending: closed?.problems_pending }),
+)
 
 let browser
 try {

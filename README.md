@@ -1144,7 +1144,7 @@ select public.cleanup_stale_study_sessions();
 - 학원 타이머를 학생이 직접 끝낼 때의 `오늘 푼 문제 수` 창(2026-11-22 규칙)과 홈의 `✏️ 문제 수 수정` 은 그대로다.
 
 **검증**
-- 단위 **647건**(학원 제외 9건 추가) · 스모크 **273건** · `npm run build` 통과.
+- 단위 **645건**(학원 제외 4건 추가) · 스모크 **273건** · `npm run build` 통과.
 - `node tools/check-pending-problems.mjs` — 실서비스에서 학원 대기 세션만 있으면 창·홈 카드가 없고 기록도 그대로,
   숙제 승인 대기가 있으면 `지난 숙제 공부 제출` 창이 뜨는지 확인한다(검증용 학생 2명은 끝나고 삭제).
 - 스크린샷(`downloads/`): `sunogong-academy-pending-none-360.png` · `sunogong-homework-pending-modal-360.png`.
