@@ -938,8 +938,13 @@ create table if not exists public.study_questions (
   student_read_at   timestamptz,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
+  room_title        text,
+  room_published    boolean not null default false,
+  room_published_at timestamptz,
   constraint study_questions_memo_len   check (memo is null or length(memo) <= 200),
-  constraint study_questions_answer_len check (answer is null or length(answer) <= 2000)
+  constraint study_questions_answer_len check (answer is null or length(answer) <= 2000),
+  constraint study_questions_room_title_len
+    check (room_title is null or length(btrim(room_title)) between 1 and 40)
 );
 
 alter table public.study_questions add column if not exists memo text;
@@ -949,6 +954,27 @@ alter table public.study_questions add column if not exists answered_at timestam
 alter table public.study_questions add column if not exists answered_by text not null default '선오공이';
 alter table public.study_questions add column if not exists student_read_at timestamptz;
 alter table public.study_questions add column if not exists updated_at timestamptz not null default now();
+-- 「친구들의 질문방」 (2026-12-02) — 자세한 변경 이력은 supabase/migrate-2026-12-02-question-room.sql
+alter table public.study_questions add column if not exists room_title text;
+alter table public.study_questions add column if not exists room_published boolean not null default false;
+alter table public.study_questions add column if not exists room_published_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'study_questions_room_title_len'
+      and conrelid = 'public.study_questions'::regclass
+  ) then
+    alter table public.study_questions
+      add constraint study_questions_room_title_len
+      check (room_title is null or length(btrim(room_title)) between 1 and 40);
+  end if;
+end $$;
+
+create index if not exists study_questions_room_idx
+  on public.study_questions (room_published_at desc)
+  where room_published;
 
 create index if not exists study_questions_student_idx
   on public.study_questions (student_id, created_at desc);
@@ -956,6 +982,49 @@ create index if not exists study_questions_student_idx
 create index if not exists study_questions_waiting_idx
   on public.study_questions (created_at desc)
   where answer is null;
+
+-- 질문방 공개/가리기 (2026-12-02) — 제목을 다듬고 공개 시각을 남긴다. 답변 없는 질문은 공개 불가.
+create or replace function public.set_question_room(
+  p_question_id uuid,
+  p_title       text,
+  p_published   boolean
+) returns public.study_questions
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  q public.study_questions;
+  v_title text := btrim(coalesce(p_title, ''));
+begin
+  select * into q from public.study_questions where id = p_question_id for update;
+  if not found then
+    raise exception 'question_not_found' using errcode = 'P0002';
+  end if;
+  if coalesce(p_published, false) and q.answered_at is null then
+    raise exception 'question_not_answered' using errcode = 'P0001';
+  end if;
+  if coalesce(p_published, false) and v_title = '' then
+    raise exception 'question_room_title_required' using errcode = 'P0001';
+  end if;
+  update public.study_questions
+     set room_title        = case
+                               when v_title <> '' then v_title
+                               else q.room_title
+                             end,
+         room_published    = coalesce(p_published, false),
+         room_published_at = case
+                               when coalesce(p_published, false) then coalesce(q.room_published_at, now())
+                               else null
+                             end,
+         updated_at        = now()
+   where id = q.id
+   returning * into q;
+  return q;
+end;
+$$;
+
+grant execute on function public.set_question_room(uuid, text, boolean) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- 3.6 관리자 '새 질문 알림' (웹 푸시, 2026-11-21 추가)
