@@ -24,6 +24,10 @@ import type { StudyQuestion } from '../lib/types'
 
 interface QuestionRoomScreenProps {
   onBack: () => void
+  /** 부모가 뒤로가기를 눌렀을 때 — 상세를 보고 있으면 목록으로 (값이 바뀌면 닫는다, 2026-12-02) */
+  backSignal?: number
+  /** 상세를 열었는지 알려 준다 (부모의 뒤로가기 판단) */
+  onDetailChange?: (open: boolean) => void
 }
 
 /**
@@ -31,7 +35,7 @@ interface QuestionRoomScreenProps {
  * 선생님이 제목을 붙여 공개한 질문(설명 영상·사진)을 제목으로 찾아 본다.
  * 질문한 친구의 이름은 목록에도 상세에도 보이지 않는다.
  */
-export function QuestionRoomScreen({ onBack }: QuestionRoomScreenProps): JSX.Element {
+export function QuestionRoomScreen({ onBack, backSignal = 0, onDetailChange }: QuestionRoomScreenProps): JSX.Element {
   const [questions, setQuestions] = useState<StudyQuestion[]>([])
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
@@ -64,6 +68,15 @@ export function QuestionRoomScreen({ onBack }: QuestionRoomScreenProps): JSX.Ele
 
   const visible = useMemo(() => filterRoomQuestions(questions, query), [questions, query])
   const selected = selectedId ? questions.find((question) => question.id === selectedId) ?? null : null
+
+  /* 뒤로가기 — 상세를 보고 있으면 목록으로 (부모가 신호를 보낸다) */
+  useEffect(() => {
+    if (backSignal > 0) setSelectedId(null)
+  }, [backSignal])
+
+  useEffect(() => {
+    onDetailChange?.(Boolean(selectedId))
+  }, [selectedId, onDetailChange])
 
   /* 목록 머리말 — 검색 중이면 찾은 수, 아니면 공개된 전체 수 */
   const headerSub = query.trim()

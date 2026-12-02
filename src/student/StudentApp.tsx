@@ -86,6 +86,14 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
   const [homeRefresh, setHomeRefresh] = useState(0)
   /* 자동 종료된 지난 숙제·문제 수 입력 (학원 공부는 푼 문제 수를 묻지 않는다 — 2026-12-02) */
   const pendingProblems = usePendingProblems(student?.id ?? null)
+  /* 뒤로가기 한 번 더 누르면 종료 (2026-12-02) — 홈에서 첫 뒤로가기는 안내만 띄운다 */
+  const [backToast, setBackToast] = useState(false)
+  const backArmedAt = useRef(0)
+  const backToastTimer = useRef<number | null>(null)
+  const backGuardPushed = useRef(false)
+  /* 질문방 상세를 보고 있으면 뒤로가기는 목록으로 (화면이 알려 준다) */
+  const roomDetailOpen = useRef(false)
+  const [roomBackSignal, setRoomBackSignal] = useState(0)
 
   const discardMessage = (reason: DiscardReason) =>
     reason === 'stale'
@@ -208,6 +216,60 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
     setResult(null)
     setPhase('code')
   }, [])
+
+  /* 브라우저·안드로이드 뒤로가기 — 앱 안에서는 화면만 되돌리고, 홈에서는 두 번 눌러야 종료한다.
+   * (첫 뒤로가기: '뒤로가기 한 번 더 누르면 종료됩니다' 안내 → 2초 안에 한 번 더 누르면 코드 화면으로) */
+  const backGuarded = Boolean(student) && (phase === 'home' || phase === 'questions' || phase === 'room' || phase === 'result')
+  useEffect(() => {
+    if (!backGuarded) return undefined
+    if (!backGuardPushed.current) {
+      try {
+        window.history.pushState({ sunogongBackGuard: true }, '')
+        backGuardPushed.current = true
+      } catch {
+        /* 기록을 못 넣어도 화면은 그대로 */
+      }
+    }
+    const onPop = () => {
+      /* 앱을 벗어나지 않게 한 칸 다시 쌓아 둔다 */
+      try {
+        window.history.pushState({ sunogongBackGuard: true }, '')
+      } catch {
+        /* 무시 */
+      }
+      if (phase === 'room' && roomDetailOpen.current) {
+        setRoomBackSignal((value) => value + 1)
+        return
+      }
+      if (phase !== 'home') {
+        setPhase('home')
+        return
+      }
+      const now = Date.now()
+      if (now - backArmedAt.current <= 2000) {
+        backArmedAt.current = 0
+        setBackToast(false)
+        if (backToastTimer.current !== null) window.clearTimeout(backToastTimer.current)
+        exitToCode()
+        return
+      }
+      backArmedAt.current = now
+      setBackToast(true)
+      if (backToastTimer.current !== null) window.clearTimeout(backToastTimer.current)
+      backToastTimer.current = window.setTimeout(() => {
+        if (Date.now() - backArmedAt.current >= 2000) setBackToast(false)
+      }, 2100)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [backGuarded, phase, exitToCode])
+
+  useEffect(
+    () => () => {
+      if (backToastTimer.current !== null) window.clearTimeout(backToastTimer.current)
+    },
+    [],
+  )
 
   const handleFinished = useCallback((data: FinishResult, reason: FinishReason) => {
     setLastKind(normalizeKind(data.kind))
@@ -334,7 +396,13 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
       ) : null}
 
       {phase === 'room' && student ? (
-        <QuestionRoomScreen onBack={() => setPhase('home')} />
+        <QuestionRoomScreen
+          onBack={() => setPhase('home')}
+          backSignal={roomBackSignal}
+          onDetailChange={(open) => {
+            roomDetailOpen.current = open
+          }}
+        />
       ) : null}
 
       {phase === 'timer' && student ? (
@@ -390,6 +458,16 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           <button type="button" className="shrink-0 underline" onClick={() => setStartError(null)}>
             닫기
           </button>
+        </div>
+      ) : null}
+
+      {backToast ? (
+        <div
+          data-back-toast="true"
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-xs rounded-full bg-navy/95 px-4 py-2.5 text-center text-[12.5px] font-semibold text-white shadow-lg"
+        >
+          뒤로가기 한 번 더 누르면 종료됩니다
         </div>
       ) : null}
 
