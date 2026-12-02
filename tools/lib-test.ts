@@ -2,6 +2,14 @@
 import { addDays, formatHMS, formatMinutes, formatMinutesCompact, kstDateString, monthRange, rangeDates, weekRange, weekdayOf, kstDayEndMs, kstMidnightMs } from '../src/lib/time'
 import { buildStats, hasScopedLog, indexLogs, longestStreakAllTime, longestStreakInRange, rankByKind, rankEntries, rankValue, scopeLabel, scopeShortLabel, scopedDays, scopedLogMinutes, scopedLogProblems, scopedMinutes, scopedProblems, splitLog, splitPercents, studentsWithoutKind, sumSplits } from '../src/lib/stats'
 import { editTotals, editValuesFromLog, normalizeEditValues } from '../src/lib/logEdit'
+import {
+  academyNameOf,
+  buildA4PdfFromJpeg,
+  POSTER_MIN_ROW_H,
+  posterRowPlan,
+  posterStudentLabel,
+  rankingPosterFilename,
+} from '../src/lib/rankingPoster'
 
 import {
   academyTimeText,
@@ -1981,4 +1989,59 @@ eq(
   ['타', ''],
 )
 
-console.log(failed === 0 ? 'ALL LIB TESTS PASSED' : `${failed} FAILED`)
+
+/* ------------------------------------------------------------------ */
+/* 관리자 랭킹 A4 포스터 PDF (2026-12-02 — 훈출에서 이식)               */
+/* ------------------------------------------------------------------ */
+
+/* 포스터에는 실명 대신 학년 + 닉네임만 */
+eq('포스터: 학년+닉네임', posterStudentLabel({ grade: '중1', nickname: '하늘' }), '중1 하늘')
+eq('포스터: 닉네임 없으면 수련생', posterStudentLabel({ grade: '중1', nickname: null }), '중1 수련생')
+eq('포스터: 빈 닉네임도 수련생', posterStudentLabel({ grade: '중1', nickname: '   ' }), '중1 수련생')
+eq('포스터: 학년이 없으면 닉네임만', posterStudentLabel({ grade: '', nickname: '하늘' }), '하늘')
+eq('포스터: 학년·닉네임 모두 없으면 수련생', posterStudentLabel({ grade: null, nickname: null }), '수련생')
+eq('포스터: 이름(실명)은 쓰지 않는다', posterStudentLabel({ grade: '고2', nickname: '별' }), '고2 별')
+
+/* 학원 이름은 박아 두지 않고 academy.ts 기본값을 쓴다 */
+eq('포스터: 학원 이름 기본값', academyNameOf({}), '훈수학학원')
+eq('포스터: 학원 이름이 비면 기본값', academyNameOf({ academyName: '   ' }), '훈수학학원')
+eq('포스터: 넘긴 학원 이름', academyNameOf({ academyName: '다른학원' }), '다른학원')
+
+/* 파일명 — 기간·학년·학원 이름을 그대로 */
+eq(
+  '포스터: 파일명(이번 달)',
+  rankingPosterFilename('훈수학학원', '2026년 12월', '전체 학년'),
+  '훈수학학원_2026년_12월_랭킹.pdf',
+)
+eq('포스터: 파일명(전체 누적)', rankingPosterFilename('훈수학학원', '전체 누적', '전체 학년'), '훈수학학원_전체누적_랭킹.pdf')
+eq('포스터: 파일명(학년)', rankingPosterFilename('훈수학학원', '2026년 11월', '중2'), '훈수학학원_2026년_11월_중2_랭킹.pdf')
+eq('포스터: 파일명에 못 쓰는 글자는 지운다', rankingPosterFilename('A/B 학원', '2026년 11월', '전체 학년'), 'AB_학원_2026년_11월_랭킹.pdf')
+
+/* 카드 줄 배치 — 월초 동점이 수십 명이어도 글씨가 겹치지 않게 */
+eq('포스터 줄: 3명은 그대로', posterRowPlan(3, 228), { shown: 3, hidden: 0, rowH: 76, topGap: 0 })
+eq('포스터 줄: 7명까지는 그대로', [posterRowPlan(6, 228).hidden, posterRowPlan(7, 228).hidden], [0, 0])
+const crowded = posterRowPlan(25, 228)
+eq('포스터 줄: 25명은 6명만 싣고 18명 접기', [crowded.shown, crowded.hidden], [6, 18])
+eq('포스터 줄: 접어도 줄 높이는 하한 이상', crowded.rowH >= POSTER_MIN_ROW_H, true)
+eq('포스터 줄: 한 명 넘치면 그 한 명만 접는다', [posterRowPlan(8, 228).shown, posterRowPlan(8, 228).hidden], [6, 1])
+eq('포스터 줄: 한 명짜리 카드는 가운데', posterRowPlan(1, 228).rowH, 228)
+
+/* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
+void (async () => {
+  const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9])
+  const pdfBlob = buildA4PdfFromJpeg(fakeJpeg, 1588, 2246)
+  const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer())
+  const pdfText = new TextDecoder('latin1').decode(pdfBytes)
+  eq('포스터: PDF 형식', pdfBlob.type, 'application/pdf')
+  eq('포스터: PDF 머리', pdfText.slice(0, 8), '%PDF-1.4')
+  eq('포스터: A4 한 장', /\/Type \/Pages \/Kids \[3 0 R\] \/Count 1/.test(pdfText), true)
+  eq('포스터: A4 크기(pt)', pdfText.includes('/MediaBox [0 0 595.28 841.89]'), true)
+  eq(
+    '포스터: 그림 1장(JPEG)',
+    /\/Subtype \/Image \/Width 1588 \/Height 2246 .*\/Filter \/DCTDecode/.test(pdfText),
+    true,
+  )
+  eq('포스터: JPEG 바이트가 그대로', pdfBytes.includes(0xff) && pdfBytes.includes(0xd8), true)
+  eq('포스터: 끝맺음', pdfText.trimEnd().endsWith('%%EOF'), true)
+  console.log(failed === 0 ? 'ALL LIB TESTS PASSED' : `${failed} FAILED`)
+})()

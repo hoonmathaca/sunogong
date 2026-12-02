@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ACADEMY_NAME } from '../lib/academy'
 
 interface MascotProps {
   variant?: 'full' | 'face'
@@ -59,7 +60,7 @@ export function LogoMark({ className = 'h-6 w-6' }: { className?: string }): JSX
   return (
     <img
       src="/images/hunsu-badge.png"
-      alt="훈수학학원"
+      alt={ACADEMY_NAME}
       draggable={false}
       onError={() => setFailed(true)}
       className={`select-none object-contain ${className}`}
@@ -74,7 +75,7 @@ export function LogoFull({ className = 'h-24 w-24' }: { className?: string }): J
   return (
     <img
       src="/images/hunsu-logo.png"
-      alt="훈수학학원"
+      alt={ACADEMY_NAME}
       draggable={false}
       onError={() => setFailed(true)}
       className={`select-none object-contain ${className}`}
@@ -87,7 +88,7 @@ export function BrandFooter({ className = '' }: { className?: string }): JSX.Ele
   return (
     <footer className={`mt-auto flex flex-col items-center gap-1 pb-4 pt-3 ${className}`}>
       <LogoMark className="h-7 w-7 opacity-90" />
-      <span className="text-[11px] font-semibold tracking-wide text-navy/45">훈수학학원</span>
+      <span className="text-[11px] font-semibold tracking-wide text-navy/45">{ACADEMY_NAME}</span>
     </footer>
   )
 }

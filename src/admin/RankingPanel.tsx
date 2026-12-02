@@ -29,6 +29,8 @@ import {
   normalizeTicketCount,
 } from '../lib/kintounBoard'
 import type { Student, StudyLog } from '../lib/types'
+import { ACADEMY_NAME } from '../lib/academy'
+import { downloadRankingPoster, posterStudentLabel, type PosterSection } from '../lib/rankingPoster'
 import { AdminSection, EmptyBlock, ErrorBlock, GradeFilterSelect, LoadingBlock } from './ui'
 
 type Period = 'this' | 'last' | 'pick' | 'all'
@@ -70,6 +72,8 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [posterBusy, setPosterBusy] = useState(false)
+  const [posterNotice, setPosterNotice] = useState<string | null>(null)
 
   const { start, end, label } = useMemo(() => periodRange(period, pickedMonth, today), [period, pickedMonth, today])
 
@@ -135,6 +139,94 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     [stats],
   )
 
+  /** 지금 화면에 보이는 그 랭킹 그대로 A4 포스터 PDF — 기간·학년이 제목·파일명에 같이 간다. */
+  const savePoster = async (): Promise<void> => {
+    setPosterBusy(true)
+    setPosterNotice(null)
+    try {
+      const toPosterEntries = (
+        entries: RankedEntry[],
+        format: (value: number, entry: RankedEntry) => string,
+        note?: (entry: RankedEntry) => string,
+      ): PosterSection['entries'] =>
+        entries.map((entry) => ({
+          rank: entry.rank,
+          /* 포스터에는 실명 대신 학년 + 닉네임만 — 벽에 붙여도 이름이 드러나지 않게 */
+          name: posterStudentLabel(entry.student),
+          value: format(entry.value, entry),
+          note: note ? note(entry) : null,
+        }))
+      const sections: PosterSection[] = [
+        {
+          title: '연속 공부 TOP3',
+          subtitle: period === 'all' ? '역대 최장' : '기간 내 최장',
+          tone: 'streak',
+          entries: toPosterEntries(streakRanking, (value) => `${value}일`),
+        },
+        {
+          title: '전체 공부시간 TOP3',
+          subtitle: '학원+숙제 합계',
+          tone: 'total',
+          entries: toPosterEntries(totalMinuteRanking, (value) => formatMinutes(value)),
+        },
+        {
+          title: '🏫 학원 공부 TOP3',
+          subtitle: '기간 합계',
+          tone: 'academy',
+          entries: toPosterEntries(academyMinuteRanking, (value) => formatMinutes(value)),
+        },
+        {
+          title: '🏠 숙제 공부 TOP3',
+          subtitle: '기간 합계',
+          tone: 'homework',
+          entries: toPosterEntries(homeworkMinuteRanking, (value) => formatMinutes(value)),
+        },
+        {
+          title: '🐉 드래곤볼 TOP3',
+          subtitle: '지금 보유',
+          tone: 'dragon',
+          entries: toPosterEntries(
+            dragonballRanking,
+            (_value, entry) => `성구 ${dragonballTotal(entry.student.dragonballs)}개`,
+            (entry) => {
+              const parts: string[] = []
+              const dragons = dragonTotal(entry.student.dragons)
+              if (dragons > 0) parts.push(`일반용 ${dragons}마리(${dragonColorKinds(entry.student.dragons)}/7색)`)
+              const rainbow = Math.max(0, normalizeTicketCount(entry.student.rainbow_dragon_count))
+              if (rainbow > 0) parts.push(`무지개 ${rainbow}마리`)
+              return parts.join(' · ')
+            },
+          ),
+        },
+        {
+          title: '🏠 숙제 공부 문제 수 TOP3',
+          subtitle: '숙제 공부에서 푼 문제',
+          tone: 'problems',
+          entries: toPosterEntries(homeworkProblemRanking, (value) => `${value}개`),
+        },
+      ]
+      const filename = await downloadRankingPoster({
+        academyName: ACADEMY_NAME,
+        monthLabel: period === 'all' ? '전체 누적' : label,
+        gradeLabel: grade === '전체' ? '전체 학년' : grade,
+        rangeStart: start,
+        rangeEnd: end,
+        studentCount: filtered.length,
+        issuedAt: `${today.slice(0, 4)}년 ${Number(today.slice(5, 7))}월 ${Number(today.slice(8, 10))}일`,
+        sections,
+      })
+      setPosterNotice(
+        sections.some((section) => section.tone !== 'dragon' && section.entries.length > 0)
+          ? `${filename} 내려받았어요.`
+          : `${filename} 내려받았어요. 이 기간은 기록이 아직 없어서 안내문만 담겼어요.`,
+      )
+    } catch (err) {
+      setPosterNotice(`PDF를 만들지 못했어요 — ${api.friendlyError(err)}`)
+    } finally {
+      setPosterBusy(false)
+    }
+  }
+
   const renderRanking = (
     title: string,
     subtitle: string,
@@ -187,11 +279,22 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     <div className="space-y-4">
       <AdminSection
         title="기간"
-        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요."
+        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요. PDF 저장은 지금 고른 기간·학년 그대로 A4 1장 포스터로 내려받아요."
         actions={
-          <button type="button" className="btn-ghost border border-blue-line" onClick={() => setRefreshKey((n) => n + 1)}>
-            새로고침
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn-navy px-4 py-2 text-[12px]"
+              onClick={() => void savePoster()}
+              disabled={posterBusy || loading || studentsLoading || filtered.length === 0}
+              title="지금 고른 기간·학년 그대로 A4 포스터 PDF로 내려받기"
+            >
+              {posterBusy ? 'PDF 만드는 중…' : '📄 PDF 저장'}
+            </button>
+            <button type="button" className="btn-ghost border border-blue-line" onClick={() => setRefreshKey((n) => n + 1)}>
+              새로고침
+            </button>
+          </>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -225,6 +328,15 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
 
       {error ? <ErrorBlock message={error} onRetry={() => setRefreshKey((n) => n + 1)} /> : null}
       {studentsError ? <ErrorBlock message={studentsError} onRetry={reloadStudents} /> : null}
+
+      {posterNotice ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-blue-soft/70 px-3 py-2 text-[12px] font-semibold text-navy/70">
+          <span className="min-w-0 flex-1 break-words">{posterNotice}</span>
+          <button type="button" onClick={() => setPosterNotice(null)} className="shrink-0 underline">
+            닫기
+          </button>
+        </div>
+      ) : null}
 
       {studentsLoading || loading ? (
         <LoadingBlock label="랭킹을 계산하는 중…" />

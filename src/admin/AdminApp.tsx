@@ -10,6 +10,7 @@ import {
   type AdminTab,
   type SwipeNode,
 } from '../lib/adminSwipe'
+import { ACADEMY_NAME } from '../lib/academy'
 import * as questionsApi from '../lib/questions'
 import * as homeworkApi from '../lib/homework'
 import { isSupabaseConfigured } from '../lib/supabase'
@@ -172,7 +173,7 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
           <Mascot variant="face" className="h-10 w-10" />
           <div className="min-w-0 flex-1">
             <h1 className="whitespace-nowrap font-round text-[18px] font-extrabold leading-none text-navy sm:text-[20px]">선오공 관리자</h1>
-            <p className="mt-1 text-[11px] font-semibold text-navy/45">훈수학학원 · 선생님 오늘도 공부했어요!</p>
+            <p className="mt-1 text-[11px] font-semibold text-navy/45">{ACADEMY_NAME} · 선생님 오늘도 공부했어요!</p>
           </div>
           <button type="button" className="btn-ghost border border-blue-line text-[12px]" onClick={onBack}>
             학생 화면

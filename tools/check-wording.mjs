@@ -59,6 +59,20 @@ check('학생 화면 「지난번 푼 문제 수」 그대로', studentText.incl
 /* 2026-11-29 — 랭킹 「이미지로 저장」 버튼 제거 (훈출 PDF 사용) */
 check('관리자 화면에 옛 「이미지로 저장」 버튼 없음', !adminText.includes('이미지로 저장'))
 
+/* 2026-12-02 — 관리자 랭킹 A4 포스터 PDF (훈출에서 이식) */
+check('관리자 랭킹에 「📄 PDF 저장」 버튼 있음', adminText.includes('📄 PDF 저장') && adminText.includes('PDF 만드는 중'))
+check('관리자 랭킹 PDF 안내 문구', adminText.includes('A4 1장 포스터로 내려받아요'))
+const posterPath = 'src/lib/rankingPoster.ts'
+const posterText = readFileSync(posterPath, 'utf8')
+check('포스터 모듈에 학원 이름 하드코딩 없음', !posterText.includes('훈수학학원'))
+check('포스터 모듈은 academy.ts 설정을 쓴다', posterText.includes("from './academy'") && posterText.includes('academyNameOf'))
+const academyNameFiles = srcFiles.filter((path) => readFileSync(path, 'utf8').includes('훈수학학원'))
+check(
+  '학원 이름은 academy.ts 한 곳에만',
+  academyNameFiles.length === 1 && academyNameFiles[0] === 'src/lib/academy.ts',
+  academyNameFiles.join(', '),
+)
+
 /* 2026-11-28 — 관리자 화면의 개수 표기도 「숙제」로 통일 (예전 「문제 417개」·「15문제」·「문제수」가 남지 않게)
    주석(/** *\/·//)은 화면에 안 나오므로 빼고 본다. */
 const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
@@ -91,6 +105,11 @@ try {
   )
   check('빌드 결과에 학생 「지난번 푼 문제 수」 있음', bundleText.includes('지난번 푼 문제 수'))
   check('빌드 결과에 옛 「이미지로 저장」 없음', !bundleText.includes('이미지로 저장') && !bundleText.includes('html2canvas'))
+  check('빌드 결과에 랭킹 「📄 PDF 저장」 있음', bundleText.includes('📄 PDF 저장'))
+  check(
+    '빌드 결과에 A4 PDF 조립 코드 있음(라이브러리 없이)',
+    bundleText.includes('DCTDecode') && bundleText.includes('%%EOF') && !bundleText.includes('jspdf'),
+  )
 } catch (error) {
   check('빌드 결과 확인', false, error instanceof Error ? error.message : String(error))
 }
