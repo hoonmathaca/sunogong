@@ -191,6 +191,18 @@ try {
 
   await savePdf('지난달', `${academyName}_${lastMonth.replace(/\s+/g, '_')}_랭킹.pdf`)
 
+  /* 월 선택 — 달을 고르면 그 달 기간으로 (달 입력칸은 기간 버튼 아래 한 줄에 있다) */
+  await page.getByRole('button', { name: '월 선택', exact: true }).click()
+  await page.waitForTimeout(600)
+  const monthInput = page.getByLabel('기간 달')
+  check('랭킹: 월 선택 달 입력칸 보임', await monthInput.isVisible().catch(() => false))
+  await monthInput.fill('2026-10')
+  await page.waitForTimeout(1500)
+  await waitCards()
+  const pickedText = await mainText()
+  check('랭킹: 고른 달 배너 (2026년 10월)', pickedText.includes('2026년 10월'), '2026년 10월')
+  await savePdf(null, `${academyName}_2026년_10월_랭킹.pdf`)
+
   /* 전체 누적 — 실제 첫 기록 날짜부터 (2000.01.01 아님) */
   const firstRecord = await fetchFirstRecordDate()
   await page.getByRole('button', { name: '전체 누적', exact: true }).click()
