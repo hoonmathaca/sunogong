@@ -69,6 +69,9 @@ export function pendingProblemSummary(session: StudySession): string {
 
 /**
  * 문제 수를 물어볼 세션 목록 정리.
+ * - 학원 공부는 묻지 않는다 — 푼 문제 수는 숙제 공부만 받는다 (2026-12-02 원장님 지시:
+ *   "학원공부는 푼문제수 입력 안함"). 훈출이 여닫는 학원 세션은 문제 수가 비어 있어도
+ *   다시 들어올 때 묻지 않는다.
  * - 끝난 세션 중 problems_pending 인 것만
  * - 공부한 시간이 0분인 세션은 물어볼 것이 없으니 뺀다
  * - 오래된 것부터, 같은 세션은 한 번만
@@ -78,6 +81,7 @@ export function pendingProblemQueue(sessions: StudySession[] | null | undefined)
   const out: StudySession[] = []
   for (const session of sessions ?? []) {
     if (!session || !session.id) continue
+    if (normalizeKind(session.kind) !== 'homework') continue
     if (session.status !== 'finished') continue
     if (!session.problems_pending) continue
     if ((session.minutes ?? 0) <= 0) continue
@@ -92,10 +96,16 @@ export function pendingProblemQueue(sessions: StudySession[] | null | undefined)
   })
 }
 
-/** 자동 종료 뒤 화면에 잠깐 띄우는 안내 */
-export function autoEndNotice(minutes: number): string {
+/**
+ * 자동 종료 뒤 화면에 잠깐 띄우는 안내.
+ * 학원 공부는 푼 문제 수를 묻지 않으므로(2026-12-02) 시간만 알려 준다.
+ */
+export function autoEndNotice(minutes: number, kind?: unknown): string {
   const studied = Math.max(0, Math.round(minutes || 0))
   const head = '쉬는 지 60분이 지나서 자동으로 마무리했어요'
+  if (kind !== undefined && normalizeKind(kind) === 'academy') {
+    return studied > 0 ? `${head}. ${formatMinutes(studied)} 공부한 것으로 저장했어요.` : `${head}.`
+  }
   return studied > 0
     ? `${head}. ${formatMinutes(studied)} 공부한 것으로 저장했고, 푼 문제 수를 입력해 주세요.`
     : `${head}. 푼 문제 수를 입력해 주세요.`

@@ -254,14 +254,20 @@ export interface SessionStateResult {
 export const studySessionState = (sessionId: string) =>
   rpc<SessionStateResult>('study_session_state', { p_session_id: sessionId })
 
-/** 자동 종료된 세션에 문제 수를 입력 → 그 날 기록에 더한다 (한 세션에 한 번만) */
+/**
+ * 자동 종료된 세션에 문제 수를 입력 → 그 날 기록에 더한다 (한 세션에 한 번만)
+ * ※ 2026-12-02부터 앱은 부르지 않는다 — 학원 공부는 푼 문제 수를 묻지 않는다(숙제만 묻는다).
+ */
 export const setSessionProblems = (sessionId: string, problems: number) =>
   rpc<PendingProblemsResult>('set_session_problems', {
     p_session_id: sessionId,
     p_problems: Math.max(0, Math.min(MAX_PROBLEMS, Math.floor(problems) || 0)),
   })
 
-/** 문제 수 입력을 기다리는(자동 종료된) 세션 목록 — 오래된 것부터 */
+/**
+ * 문제 수 입력을 기다리는(자동 종료된) 세션 목록 — 오래된 것부터
+ * ※ 2026-12-02부터 앱은 부르지 않는다 (학원 공부는 푼 문제 수를 묻지 않는다).
+ */
 export const listPendingProblemSessions = (studentId: string) =>
   rpc<StudySession[]>('pending_problem_sessions', { p_student_id: studentId })
 

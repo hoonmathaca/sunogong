@@ -81,7 +81,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null)
   /* 지난 공부를 마저 내면 홈의 숙제 제출 목록을 다시 읽게 하는 값 */
   const [homeRefresh, setHomeRefresh] = useState(0)
-  /* 자동 종료된 지난 공부의 문제 수 입력 (다음 접속 때) */
+  /* 자동 종료된 지난 숙제·문제 수 입력 (학원 공부는 푼 문제 수를 묻지 않는다 — 2026-12-02) */
   const pendingProblems = usePendingProblems(student?.id ?? null)
 
   const discardMessage = (reason: DiscardReason) =>
@@ -205,13 +205,13 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
     setPhase('result')
   }, [])
 
-  /* 쉬는 시간이 60분을 넘어 자동 종료 → 홈으로 나가 문제 수를 바로 입력받는다 */
+  /* 쉬는 시간이 60분을 넘어 자동 종료 → 홈으로 나간다 (숙제는 밑에 제출 카드가 뜬다) */
   const reloadPendingRef = useRef(pendingProblems.reload)
   reloadPendingRef.current = pendingProblems.reload
   const handleAutoEnded = useCallback((data: AutoEndResult) => {
     setInitialSession(null)
     setResult(null)
-    setFlash(autoEndNotice(data.minutes))
+    setFlash(autoEndNotice(data.minutes, data.kind))
     setPhase('home')
     void reloadPendingRef.current()
   }, [])

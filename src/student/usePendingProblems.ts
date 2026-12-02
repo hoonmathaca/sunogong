@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import * as api from '../lib/api'
 import * as homeworkApi from '../lib/homework'
 import { mergePendingItems, type PendingItem } from '../lib/homeworkBoard'
 
@@ -15,7 +14,7 @@ export interface PendingProblems {
   busy: boolean
   error: string | null
   reload: () => Promise<void>
-  /** 학원: 문제 수만 / 숙제: (이미 올린) 사진 경로와 문제 수를 내고 승인 대기로 넘긴다 */
+  /** 숙제: (이미 올린) 사진 경로와 문제 수를 내고 승인 대기로 넘긴다 */
   submit: (problems: number, photoPaths?: string[]) => Promise<boolean>
   /** 이번 접속에서는 넘어가기 (기록은 그대로 남아 다음 접속 때 다시 물어봄) */
   skip: () => void
@@ -24,7 +23,13 @@ export interface PendingProblems {
 }
 
 /**
- * 마저 내지 못한 지난 공부(학원 문제 수 · 숙제 사진/문제 수)를 다음 접속 때 하나씩 물어본다.
+ * 마저 내지 못한 지난 숙제 공부(사진·문제 수)를 다음 접속 때 하나씩 물어본다.
+ *
+ * ※ 학원 공부는 푼 문제 수를 묻지 않는다 (2026-12-02 원장님 지시: "학원공부는 푼문제수 입력 안함").
+ *   훈출(등·하원)이 마무리한 학원 세션은 problems_pending 이 남아 있어도 여기서 조회하지 않고,
+ *   mergePendingItems / pendingProblemQueue 도 학원 세션은 걸러 낸다.
+ *   (예전에는 pending_problem_sessions RPC 로 학원 세션을 받아 다시 들어올 때마다 물었다)
+ *
  * - '건너뛰기'는 이번 접속에서만 넘긴다(기록은 그대로 남아 다음 접속 때 다시 물어봄).
  */
 export function usePendingProblems(studentId: string | null | undefined): PendingProblems {
@@ -39,19 +44,10 @@ export function usePendingProblems(studentId: string | null | undefined): Pendin
       setList([])
       return
     }
-    const [sessions, submissions] = await Promise.all([
-      api.listPendingProblemSessions(studentId),
-      homeworkApi.listPendingHomeworkSubmissions(studentId),
-    ])
+    const submissions = await homeworkApi.listPendingHomeworkSubmissions(studentId)
     // DB 마이그레이션 전에는 함수가 없어 오류가 난다 — 앱은 그대로 두고 조용히 넘어간다
-    if (!sessions.ok) console.warn('[sunogong] 문제 수 입력 대기 조회 실패:', sessions.error)
     if (!submissions.ok) console.warn('[sunogong] 숙제 제출 대기 조회 실패:', submissions.error)
-    setList(
-      mergePendingItems(
-        sessions.ok ? sessions.data : [],
-        submissions.ok ? submissions.data : [],
-      ),
-    )
+    setList(mergePendingItems([], submissions.ok ? submissions.data : []))
   }, [studentId])
 
   useEffect(() => {
@@ -67,23 +63,17 @@ export function usePendingProblems(studentId: string | null | undefined): Pendin
     async (problems: number, photoPaths: string[] = []): Promise<boolean> => {
       const target = current
       if (!target || !studentId) return false
-      setBusy(true)
-      setError(null)
 
-      if (target.type === 'academy') {
-        const res = await api.setSessionProblems(target.session.id, problems)
-        setBusy(false)
-        if (!res.ok) {
-          setError(res.error)
-          return false
-        }
-        setList((prev) => prev.filter((item) => item.id !== target.id))
-        return true
+      /* 학원 공부는 문제 수를 묻지 않는다 — 혹시 목록에 남아 있으면 조용히 넘긴다 */
+      if (target.type !== 'homework') {
+        setHidden((prev) => new Set(prev).add(target.id))
+        return false
       }
 
       /* 숙제 — 사진은 고를 때 이미 올라가 있다. 경로와 문제 수를 함께 채운다 */
-      const submission = target.submission
-      const res = await homeworkApi.submitPendingHomework(submission.id, problems, photoPaths.slice(0, 5))
+      setBusy(true)
+      setError(null)
+      const res = await homeworkApi.submitPendingHomework(target.submission.id, problems, photoPaths.slice(0, 5))
       setBusy(false)
       if (!res.ok) {
         setError(res.error)

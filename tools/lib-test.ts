@@ -666,6 +666,15 @@ eq(
   ['p1', 'p2'],
 )
 eq('문제 수 대기 목록(없으면 빈 목록)', [pendingProblemQueue(null), pendingProblemQueue([])], [[], []])
+eq(
+  '문제 수 대기 목록: 학원 공부는 묻지 않는다 (2026-12-02)',
+  pendingProblemQueue([
+    { ...pendingBase, id: 'a1' },
+    { ...pendingBase, id: 'a2', kind: 'academy' },
+    { ...pendingBase, id: 'a3', kind: undefined },
+  ]).map((session) => session.id),
+  ['a1'],
+)
 eq('지난 공부 표시', pendingProblemSummary(pendingBase), '11월 21일 (토) · 🏠 숙제 공부 · 1시간 20분 공부')
 eq('지난 공부 표시(학원·짧은 공부)', pendingProblemSummary({ ...pendingBase, kind: 'academy', minutes: 25 }), '11월 21일 (토) · 🏫 학원 공부 · 25분 공부')
 eq(
@@ -674,6 +683,11 @@ eq(
   '쉬는 지 60분이 지나서 자동으로 마무리했어요. 1시간 10분 공부한 것으로 저장했고, 푼 문제 수를 입력해 주세요.',
 )
 eq('자동 종료 안내(0분)', autoEndNotice(0), '쉬는 지 60분이 지나서 자동으로 마무리했어요. 푼 문제 수를 입력해 주세요.')
+eq(
+  '자동 종료 안내(학원 — 문제 수를 묻지 않는다)',
+  autoEndNotice(70, 'academy'),
+  '쉬는 지 60분이 지나서 자동으로 마무리했어요. 1시간 10분 공부한 것으로 저장했어요.',
+)
 
 /* 근두운 — 닉네임 · 실시간 현황 · 드래곤볼 */
 eq('근두운: 닉네임 앞뒤 공백', normalizeNickname('  수학왕  '), '수학왕')
@@ -1565,12 +1579,17 @@ const sessionOf = (patch: Partial<StudySession> = {}): StudySession => ({
   ...patch,
 })
 eq(
-  '지난 공부: 학원·숙제를 시간 순으로',
+  '지난 공부: 학원은 묻지 않고 숙제만 물어본다',
   mergePendingItems(
-    [sessionOf({ id: 's1', ended_at: '2026-11-23T04:30:00.000Z' })],
+    [sessionOf({ id: 's1', ended_at: '2026-11-23T04:30:00.000Z', kind: 'academy' })],
     [hw({ id: 'h2', submitted_at: '2026-11-23T03:00:00.000Z', ended_at: '2026-11-23T03:00:00.000Z' })],
   ).map((item) => item.id),
-  ['h2', 's1'],
+  ['h2'],
+)
+eq(
+  '지난 공부: 학원 세션만 있으면 목록이 비어 있다',
+  mergePendingItems([sessionOf({ id: 's1', kind: 'academy' }), sessionOf({ id: 's2' })], []).length,
+  0,
 )
 eq('지난 공부: 숙제는 승인 대기만', mergePendingItems([], [hw({ id: 'x' }), hw({ id: 'y', status: 'approved' })]).length, 1)
 eq('지난 공부: 둘 다 없으면 빈 목록', mergePendingItems(null, null), [])

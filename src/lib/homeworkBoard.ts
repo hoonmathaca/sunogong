@@ -7,6 +7,7 @@
  * · 원장님: 시간과 문항수를 따로 승인/반려한다. 승인한 항목만 기록에 더하고,
  *   반려한 항목은 0으로 확정한다. (드래곤볼 지급과는 별개 — 이 기능은 드래곤볼을 주지 않는다)
  */
+import { pendingProblemQueue } from './pauseWatch'
 import { formatDateKo, formatMinutes, kstDateString, kstTimeString } from './time'
 import type { HomeworkStatus, HomeworkSubmission, HomeworkVerdict, StudySession } from './types'
 
@@ -393,7 +394,11 @@ export function nextPendingSubmission(
 /* 지난 공부 마저 제출 — 학원(문제 수) · 숙제(사진+문제 수) 합치기        */
 /* ------------------------------------------------------------------ */
 
-/** 아직 마저 내지 못한 지난 공부 한 건 */
+/**
+ * 아직 마저 내지 못한 지난 공부 한 건.
+ * 학원 공부는 푼 문제 수를 묻지 않으므로(2026-12-02) 지금은 숙제만 이 목록에 들어간다.
+ * `academy` 갈래는 옛 기록·화면 호환을 위해 남겨 둔다.
+ */
 export type PendingItem =
   | { type: 'academy'; id: string; session: StudySession }
   | { type: 'homework'; id: string; submission: HomeworkSubmission }
@@ -406,14 +411,20 @@ export function pendingItemTime(item: PendingItem): number {
   return Date.parse(item.submission.ended_at ?? item.submission.submitted_at ?? '') || 0
 }
 
-/** 학원(문제 수만) 과 숙제(사진+문제 수) 목록을 시간 순으로 합친다 */
+/**
+ * 지난 공부 목록을 시간 순으로 합친다.
+ * 학원 공부는 문제 수를 묻지 않으므로(pendingProblemQueue 가 걸러 낸다) 숙제만 남는다.
+ * 넘겨받은 학원 세션이 문제 수 대기 상태여도 여기서는 쓰지 않는다.
+ */
 export function mergePendingItems(
   sessions: StudySession[] | null | undefined,
   submissions: HomeworkSubmission[] | null | undefined,
 ): PendingItem[] {
-  const academy: PendingItem[] = (sessions ?? [])
-    .filter((session) => Boolean(session?.id))
-    .map((session) => ({ type: 'academy', id: session.id, session }))
+  const academy: PendingItem[] = pendingProblemQueue(sessions).map((session) => ({
+    type: 'academy',
+    id: session.id,
+    session,
+  }))
   const homework: PendingItem[] = pendingHomeworkQueue(submissions).map((submission) => ({
     type: 'homework',
     id: submission.id,

@@ -339,7 +339,7 @@ try {
     check('기록 수정: 창이 열린다', false)
   }
 
-  /* ── 학생 화면 — 「지난번 푼 문제 수」 그대로 ───────────────── */
+  /* ── 학생 화면 — 학원 공부는 푼 문제 수를 묻지 않는다 (2026-12-02) ───── */
   await page.evaluate(() => localStorage.clear()).catch(() => {})
   await page.goto(`${base}/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(600)
@@ -355,15 +355,7 @@ try {
   }
   const pendingDialog = page.getByRole('dialog', { name: '지난번 푼 문제 수' })
   const pendingVisible = await pendingDialog.isVisible().catch(() => false)
-  check('학생 화면: 「지난번 푼 문제 수」 그대로', pendingVisible)
-  if (pendingVisible) {
-    const pendingText = (await pendingDialog.innerText()).replace(/\s+/g, ' ')
-    check('학생 화면: 학원 공부 안내', pendingText.includes('학원 공부'), pendingText.slice(0, 160))
-    check('학생 화면: 「푼 숙제」로 바뀌지 않음', !pendingText.includes('푼 숙제'))
-    await page.screenshot({ path: `${shotDir}/sunogong-student-pending-problems-360.png`, fullPage: false })
-    const skip = page.getByRole('button', { name: '건너뛰기' })
-    if (await skip.count()) await skip.first().click()
-  }
+  check('학생 화면: 학원 대기 세션이 있어도 「지난번 푼 문제 수」 창 없음', !pendingVisible)
 } catch (error) {
   check('확인 중 오류 없음', false, error instanceof Error ? error.message : String(error))
   console.log(error instanceof Error ? error.stack?.split('\n').slice(0, 4).join(' / ') : '')
