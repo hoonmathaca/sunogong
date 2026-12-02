@@ -145,6 +145,7 @@ try {
   const switch1 = dialog1.locator('[data-room-publish-switch]')
   check('1 답변 창: 공개 스위치 기본 ON', (await switch1.getAttribute('data-room-publish-switch')) === 'on')
   check('1 답변 창: 안내 문구', (await dialog1.innerText()).includes('친구들의 질문방'))
+  await admin.waitForTimeout(500)
   await admin.screenshot({ path: `${shotDir}/sunogong-question-room-admin-modal-1024.png` })
 
   await titleInput1.fill('1-2 셤대비2 16번')

@@ -1212,5 +1212,5 @@ select public.cleanup_stale_study_sessions();
 - **실서비스** `https://sunogong.vercel.app` (새 번들 `index-CmX8nUNl.js`) 360×780:
   - `node tools/check-question-room.mjs` **49건 통과** — 관리자 답변 창 제목(메모로 미리 채움)·공개 기본 ON → 제목·영상/사진 저장 → 배지 `공개중 · …` → 홈 카드 `3개`(질문하기 위) → 목록 3개·영상/사진 표시·이름 없음 → 검색(공백 무시·일부·결과 없음) → 상세에서 문제 사진 로드·**영상 재생(currentTime 0.70초)**·해설지 사진 로드 → 가리기(공개 해제·시각 지움·제목 유지·배지 `공개 안 함`·홈 2개·목록에서 내려감) → 다시 공개 → **답변 8일 지난 공개 질문을 `지금 정리`로 삭제(파일까지)** → 홈 3개. 검증 학생·질문·Storage 파일은 지워 **남은 0건**.
   - `node tools/check-student-exit.mjs` **24건 통과** — 홈 첫 뒤로가기 안내(2초 뒤 사라짐), 2초 안 두 번째로 코드 화면 종료·저장 학생 삭제, 질문하기/질문방 목록/상세 뒤로가기가 앱을 닫지 않고 홈·목록으로, 숙제 타이머에서도 안내 뒤 두 번째에 종료되고 세션은 서버에 그대로, 안내만으로 공부 세션·기록을 만들지 않음. 검증 학생·질문·세션·기록 **0건**.
-  - 기존 `tools/check-answer-banner.mjs`(질문·답변 배너)도 그대로 통과(회귀 없음).
+  - 기존 `tools/check-answer-banner.mjs`(질문·답변 배너)와 `tools/check-pending-problems.mjs`(학원 대기 창 없음·숙제 대기 창)도 그대로 통과(회귀 없음).
 - 스크린샷: `screenshots/question-room-live/` — 홈 카드(`sunogong-question-room-home-card-360.png`), 목록, 검색, 결과 없음, 상세(영상·사진), 관리자 답변 창·목록, 뒤로가기 안내(`sunogong-exit-toast-360.png`).
