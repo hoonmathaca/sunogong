@@ -26,6 +26,7 @@ import { ChooseStudentScreen } from '../src/student/ChooseStudentScreen'
 import { HomeworkPhotoPicker } from '../src/student/HomeworkPhotoPicker'
 import { QuestionAskForm } from '../src/student/QuestionAskForm'
 import { QuestionBoardScreen } from '../src/student/QuestionBoardScreen'
+import { QuestionRoomDetailView, QuestionRoomScreen } from '../src/student/QuestionRoomScreen'
 import { StudentHomeScreen } from '../src/student/StudentHomeScreen'
 import { ResultScreen } from '../src/student/ResultScreen'
 import { LiveKintounStrip } from '../src/student/LiveKintounStrip'
@@ -492,7 +493,7 @@ const cases: [string, () => JSX.Element][] = [
       <ChooseStudentScreen code="0213" candidates={[student, { ...student, id: 'x', name: '서루빈' }]} busy={false} onSelect={() => {}} onBack={() => {}} />
     ),
   ],
-  ['StudentHomeScreen', () => <StudentHomeScreen student={student} onStart={() => {}} onExit={() => {}} onQuestions={() => {}} unreadAnswers={2} />],
+  ['StudentHomeScreen', () => <StudentHomeScreen student={student} onStart={() => {}} onExit={() => {}} onQuestions={() => {}} onQuestionRoom={() => {}} roomCount={12} unreadAnswers={2} />],
   [
     'StudentHomeScreen(선생님 답변 배너)',
     () => (
@@ -628,6 +629,36 @@ const cases: [string, () => JSX.Element][] = [
   ],
   ['QuestionBoardScreen', () => <QuestionBoardScreen student={student} onBack={() => {}} />],
   ['QuestionBoardScreen(답변 배너로 들어옴)', () => <QuestionBoardScreen student={student} focusId="q-banner" onBack={() => {}} />],
+  ['QuestionRoomScreen', () => <QuestionRoomScreen onBack={() => {}} />],
+  [
+    'QuestionRoomDetailView(친구들의 질문방)',
+    () => (
+      <QuestionRoomDetailView
+        question={{
+          id: 'room-1',
+          student_id: student.id,
+          memo: '꼭짓점을 구하는 건 알겠는데 최댓값이랑 헷갈려요',
+          image_path: 'verify/room.jpg',
+          answer: '꼭짓점의 y좌표가 최댓값이에요',
+          answer_media_path: 'answers/room-1.mp4',
+          answered_at: '2026-12-01T12:14:00Z',
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-01T11:52:00Z',
+          updated_at: '2026-12-01T12:14:00Z',
+          room_title: '1-2 셤대비2 16번',
+          room_published: true,
+          room_published_at: '2026-12-01T12:20:00Z',
+        }}
+        photoUrl="https://example.test/room.jpg"
+        answerMediaUrl="https://example.test/room-1.mp4"
+        onBack={() => {}}
+        onPhoto={() => {}}
+        lightbox={null}
+        onClosePhoto={() => {}}
+      />
+    ),
+  ],
   ['QuestionAskForm', () => <QuestionAskForm studentId={student.id} />],
   [
     'LiveKintounStrip(세션 있음)',
@@ -794,6 +825,11 @@ const checks: [string, boolean][] = [
   ['홈: 학원 등원 중이면 숙제 버튼 잠금(disabled)', (rendered['StudentHomeScreen(학원 등원 중)'] ?? '').includes('disabled=""')],
   ['홈: 학원 등원 중이면 버튼 라벨은 그대로', (rendered['StudentHomeScreen(학원 등원 중)'] ?? '').includes('숙제 공부 시작')],
   ['홈: 학원 등원 중이면 숙제 안내 문구 숨김', !(rendered['StudentHomeScreen(학원 등원 중)'] ?? '').includes('숙제 공부는 화면을 끄거나 나가면 멈춰요')],
+  ['질문방: 홈 카드와 공개 수', (rendered['StudentHomeScreen'] ?? '').includes('친구들의 질문방') && (rendered['StudentHomeScreen'] ?? '').includes('12개')],
+  ['질문방: 홈 카드가 질문하기 위', (rendered['StudentHomeScreen'] ?? '').indexOf('data-room-entry') >= 0 && (rendered['StudentHomeScreen'] ?? '').indexOf('data-room-entry') < (rendered['StudentHomeScreen'] ?? '').indexOf('선오공에게 질문하기')],
+  ['질문방: 목록 제목·검색칸', (rendered['QuestionRoomScreen'] ?? '').includes('친구들의 질문방') && (rendered['QuestionRoomScreen'] ?? '').includes('제목으로 찾기')],
+  ['질문방: 상세 제목·답변·영상', (rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('1-2 셤대비2 16번') && (rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('data-room-video')],
+  ['질문방: 상세에 질문자 이름 없음', !(rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('이지빈')],
   ['PC 안내: 스마트폰·태블릿에서만 안내', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('스마트폰 또는 태블릿에서만')],
   ['PC 안내: 관리자 페이지 링크', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('href="/admin"')],
 ]

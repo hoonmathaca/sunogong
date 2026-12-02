@@ -14,6 +14,7 @@ import {
   answerBannerCountText,
   answerBannerQuestionLine,
 } from '../lib/questionBoard'
+import { ROOM_CARD_DESCRIPTION, ROOM_CARD_TITLE, roomCountText } from '../lib/questionRoom'
 import { splitLog, splitPercents } from '../lib/stats'
 import { hasTodayAcademy } from '../lib/problemsEdit'
 import { buildDayViews, defaultSelectedDate } from '../lib/studentCalendar'
@@ -30,6 +31,10 @@ interface StudentHomeScreenProps {
   onExit: () => void
   /** '선오공에게 질문하기' 화면 열기 */
   onQuestions: () => void
+  /** '친구들의 질문방' 화면 열기 (2026-12-02) */
+  onQuestionRoom?: () => void
+  /** 친구들에게 공개된 질문 수 (질문방 카드 배지) */
+  roomCount?: number
   /** 아직 열지 않은 답변 수 (배지) */
   unreadAnswers?: number
   /** 가장 최근에 달린 안 읽은 답변 — 있으면 홈 맨 위에 알림 배너를 띄운다 (2026-11-28) */
@@ -60,6 +65,8 @@ export function StudentHomeScreen({
   onStart,
   onExit,
   onQuestions,
+  onQuestionRoom,
+  roomCount = 0,
   unreadAnswers = 0,
   unreadAnswer = null,
   onOpenAnswer,
@@ -426,6 +433,37 @@ export function StudentHomeScreen({
             </p>
           </section>
         ) : null}
+
+        {/* 친구들의 질문방 — 선생님이 제목을 붙여 공개한 설명을 찾아본다 (2026-12-02) */}
+        <button
+          type="button"
+          onClick={onQuestionRoom}
+          data-room-entry="true"
+          className="mt-4 flex w-full items-center gap-3 rounded-3xl border border-[#1D4A9B]/15 bg-[#F0F5FF] px-4 py-3.5 text-left shadow-card transition active:scale-[0.99]"
+        >
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[20px] shadow-sm"
+            aria-hidden="true"
+          >
+            🎬
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-round text-[15px] font-extrabold text-[#1D4A9B]">{ROOM_CARD_TITLE}</span>
+              {roomCount > 0 ? (
+                <span className="rounded-full bg-[#1D4A9B] px-2 py-0.5 text-[10px] font-bold text-white tabular">
+                  {roomCountText(roomCount)}
+                </span>
+              ) : null}
+            </span>
+            <span className="mt-0.5 block text-[11.5px] font-semibold text-[#1D4A9B]/65">
+              {roomCount > 0 ? ROOM_CARD_DESCRIPTION : '선생님이 설명을 붙인 질문이 여기에 올라와요'}
+            </span>
+          </span>
+          <span className="shrink-0 text-[20px] leading-none text-[#1D4A9B]/40" aria-hidden="true">
+            ›
+          </span>
+        </button>
 
         {/* 선오공에게 질문하기 — 홈에서 바로 들어간다. 새 답변이 있으면 배지 */}
         <button

@@ -9,13 +9,14 @@ import { ChooseStudentScreen } from './ChooseStudentScreen'
 import { CodeEntryScreen } from './CodeEntryScreen'
 import { PendingProblemsModal } from './PendingProblemsModal'
 import { QuestionBoardScreen } from './QuestionBoardScreen'
+import { QuestionRoomScreen } from './QuestionRoomScreen'
 import { ResultScreen } from './ResultScreen'
 import { StudentHomeScreen } from './StudentHomeScreen'
 import { TimerScreen } from './TimerScreen'
 import { usePendingProblems } from './usePendingProblems'
 import type { DiscardReason, FinishReason } from './useStudyTimer'
 
-type Phase = 'code' | 'choose' | 'home' | 'timer' | 'result' | 'questions'
+type Phase = 'code' | 'choose' | 'home' | 'timer' | 'result' | 'questions' | 'room'
 
 const STORAGE_KEY = 'sunogong.current-student'
 
@@ -77,6 +78,8 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
   /* 새로 온 선오공이 답변 (홈 배지·맨 위 알림 배너) */
   const [unreadAnswerList, setUnreadAnswerList] = useState<StudyQuestion[]>([])
   const [unreadAnswers, setUnreadAnswers] = useState(0)
+  /* 친구들에게 공개된 질문 수 (홈 「친구들의 질문방」 카드 배지 — 2026-12-02) */
+  const [roomCount, setRoomCount] = useState(0)
   /* 홈 알림 배너에서 '답변 보기'를 누른 질문 — 질문 화면에서 그 답변을 펼쳐 보여 준다 */
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null)
   /* 지난 공부를 마저 내면 홈의 숙제 제출 목록을 다시 읽게 하는 값 */
@@ -125,6 +128,12 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
     setUnreadAnswers(list.length)
   }, [])
 
+  /* 친구들의 질문방 공개 수 — 실패해도 홈은 그대로 (기능 준비 전 DB) */
+  const loadRoomCount = useCallback(async () => {
+    const res = await questionsApi.countPublishedQuestions()
+    setRoomCount(res.ok ? res.data : 0)
+  }, [])
+
   const enterWithStudent = useCallback(async (target: Student) => {
     setBusy(true)
     setStartError(null)
@@ -132,6 +141,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
       saveStudent(target)
       setStudent(target)
       void loadUnreadAnswers(target.id)
+      void loadRoomCount()
       const active = await api.getActiveSession(target.id)
       if (active.ok && active.data.discarded) setFlash(discardMessage('stale'))
       const found = active.ok ? active.data.session : null
@@ -220,7 +230,8 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
   useEffect(() => {
     if (!student || (phase !== 'home' && phase !== 'result')) return
     void loadUnreadAnswers(student.id)
-  }, [phase, student?.id, loadUnreadAnswers])
+    void loadRoomCount()
+  }, [phase, student?.id, loadUnreadAnswers, loadRoomCount])
 
   /* 홈 알림 배너 — '답변 보기'는 그 질문을 펼쳐 열고, '확인했어요'는 알림만 닫는다(읽음으로 남김) */
   const openAnswer = useCallback((questionId: string) => {
@@ -296,6 +307,8 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
             setPhase('questions')
           }}
           unreadAnswers={unreadAnswers}
+          roomCount={roomCount}
+          onQuestionRoom={() => setPhase('room')}
           unreadAnswer={unreadAnswerList[0] ?? null}
           onOpenAnswer={openAnswer}
           onConfirmAnswer={confirmAnswers}
@@ -318,6 +331,10 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           }}
           onUnreadChange={handleUnreadChange}
         />
+      ) : null}
+
+      {phase === 'room' && student ? (
+        <QuestionRoomScreen onBack={() => setPhase('home')} />
       ) : null}
 
       {phase === 'timer' && student ? (

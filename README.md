@@ -57,6 +57,10 @@ Supabase Dashboard → **SQL Editor** 에서 순서대로 실행합니다.
    - `cleanup_stale_study_sessions(dry_run)`, `maybe_cleanup_stale_study_sessions()`, 미종료 세션 조회 인덱스를 만들고 `start_session`·`active_session`·`live_study_board` 가 맨 앞에서 정리하도록 바꿉니다.
    - **`pg_cron` 이 있으면 매일 00:05 KST(UTC 15:05)에 자동 실행**합니다. pg_cron 을 켤 수 없는 환경이면 예약만 건너뛰고, 앱을 쓰는 순간(학생 로그인·근두운 판) 정리되는 안전장치가 대신합니다.
    - 운영 DB(`qdzlenhmhszdsnygslhp`)에는 **2026-11-23 적용 완료**입니다(`pg_cron` 1.6.4 설치, 예약 작업 `sunogong-stale-session-cleanup`). 실행 전에도 앱은 그대로 동작하고, 지난 세션만 남아 있을 수 있습니다.
+11. **`supabase/migrate-2026-12-02-question-room.sql` — 「친구들의 질문방」**
+   - `study_questions` 에 세 칸(`room_title`·`room_published`·`room_published_at`)과 제목 길이(1~40자) 검사, 공개 목록 인덱스, `set_question_room(uuid, text, boolean)` 함수를 더합니다. 새 표는 만들지 않습니다.
+   - **답변 완료 후 7일 자동 정리는 그대로**입니다 — 공개한 질문도 7일 뒤 질문 사진·영상과 함께 정리됩니다(공개를 예외로 빼지 않았다).
+   - 운영 DB(`qdzlenhmhszdsnygslhp`)에는 **2026-12-02 적용 완료**입니다. 실행 전에는 관리자 답변 창의 질문방 칸이 `질문방 기능을 아직 준비 중이에요` 로 답하고, 질문·답변은 그대로 저장됩니다.
 
 아홉 파일 모두 여러 번 실행해도 안전합니다(`if not exists` / `on conflict do nothing` / 정책은 지웠다가 다시 생성).
 실행 후 확인:
@@ -95,6 +99,7 @@ select id, public, file_size_limit from storage.buckets where id = 'homework-pho
 > - `supabase/fix-2026-11-28-1127-data.sql` — 2026-11-27 기록 이상 3건 정리(김도혁 131분 복구 · 정시훈 1분 중복 세션 · 이지빈 0분 유령 대기) (2026-11-28 운영 DB 적용 완료)
 > - `supabase/migrate-2026-11-28-student-calendar.sql` — 학생 「공부 기록」 달력용 `student_day_records(uuid, date, date)`(훈출 출결 `attendance_sessions` 를 security definer 로 읽어 날짜별 등·하원 + 학원·숙제 시간·문제를 돌려준다) (2026-11-28 운영 DB 적용 완료 · 검증은 `verify-2026-11-28-student-calendar.sql` 19건 통과)
 > - `supabase/migrate-2026-11-28-fix-homework-autoend.sql` — 60분 자동 종료된 「숙제 공부」를 승인 대기로 되돌림(11/27 가드 마이그레이션에서 빠진 `close_homework_session` 갈래 복구, `auto_end_paused_session`) (2026-11-28 운영 DB 적용 완료)
+> - `supabase/migrate-2026-12-02-question-room.sql` — 「친구들의 질문방」(`room_title`·`room_published`·`room_published_at`, 제목 1~40자 검사, 공개 목록 인덱스, `set_question_room`) (2026-12-02 운영 DB 적용 완료)
 
 ## 3. 실행 / 빌드
 
@@ -252,6 +257,19 @@ python3 tools/make_color_dragons.py
   - 사진은 눌러서 크게 보고, 동영상은 카드 안에서 바로 재생된다(`<video controls playsInline>`).
 - 사진은 **비공개 Storage 버킷**에 올라가고, 화면에는 1시간짜리 서명 URL 로만 보인다.
 
+### 🎬 친구들의 질문방 (2026-12-02)
+같은 문제를 여러 학생이 물어보는 것을 줄이려고, 선생님이 **답변에 제목을 붙여 공개**하면 그 질문과 설명을 다른 학생들도 제목으로 찾아본다.
+- **학생 홈** — 「선오공에게 질문하기」 바로 위에 파랑 카드 `🎬 친구들의 질문방 N개`(`data-room-entry`). 공개된 질문이 없으면 개수 배지 없이 안내 문구만 보여 준다.
+- **친구들의 질문방 화면**(`src/student/QuestionRoomScreen.tsx`) — 제목 검색칸 + 최근 공개 순 목록. 줄마다 `12월 1일 · 영상/사진/설명` 과 영상(▶)·사진(📷)·설명(📝) 표시. 검색은 **대소문자·모든 공백을 무시**한다(`1-2셤대비216번` 도 찾는다).
+- **상세** — 지금 질문 화면과 같은 모양으로 문제 사진 → 질문 메모 → 보라색 선오공이 답변 글 → 훈노트 영상(바로 재생) 또는 해설지 사진.
+- **익명** — 목록·상세 어디에도 질문한 학생의 이름·학년을 읽지도 보여 주지도 않는다(공개 목록 조회는 `students` 조인 없이 `study_questions` 만 읽는다).
+- **관리자 답변 창** — 기존 답변 글·해설지/영상 아래에 `🎬 친구들의 질문방` 칸: **질문방 제목**(미리 질문 메모로 채움, 40자) + **`친구들에게 공개` 스위치(처음 답변은 기본 ON)**. 끄면 「이 답변은 가리기」로 학생 화면에서 내려간다.
+  - 제목을 비우고 저장해도 오류 없이 **질문 메모(요약) → 없으면 `12월 2일 질문`** 으로 채워 공개한다(`src/lib/questionRoom.ts` `resolveRoomTitle`).
+  - 이미 가려 둔 답변은 수정 창을 다시 열어도 **OFF 로 열려** 실수로 다시 공개되지 않는다(질문방 기능 전에 단 답변은 제목이 없으므로 ON 으로 연다).
+  - 질문함 목록에는 `공개중 · 제목` / `공개 안 함` 배지(`data-room-badge`).
+- **7일 자동 정리 유지** — 공개 여부와 상관없이 답변 완료 후 7일이 지나면 질문 사진·영상과 함께 정리되고 질문방에서도 내려간다(원장님 지시: "친구들의질문방도 기존처럼 답변등록 7일후 다 삭제돼").
+- 파일: `src/lib/questionRoom.ts`(제목·검색·배지 계산), `src/lib/questions.ts`(`listPublishedQuestions`·`countPublishedQuestions`·`setQuestionRoom`), `src/student/QuestionRoomScreen.tsx`, `src/admin/QuestionsPanel.tsx`.
+
 ### 관리자 (`/admin`, 첫 화면의 `관리자` 버튼)
 - 비밀번호 `0801` (`VITE_ADMIN_PASSWORD` 로 변경). 기기에 로그인이 유지되고 로그아웃 버튼이 있습니다.
 - **공부기록** (탭 이름, 2026-11-28 — 예전 `대시보드`): 최근 30일 기본, 기간 변경 · 학년 필터(달력·표·그래프 모두 적용) · **공부기록 달력**(2026-11-28 — 날짜 칸에 🏫 학원·🏠 숙제 인원·시간, 날짜를 누르면 그날 상세와 일괄 드래곤볼) · 학년별 요약(접기/펼치기) · 학생 비교 막대그래프 · 미제출 학생(오늘/이번 주/이번 달) · CSV(UTF-8 BOM)
@@ -364,6 +382,7 @@ sunogong/
 │  ├─ schema.sql              # 테이블 6개 + RPC + Storage 버킷 + RLS
 │  ├─ seed.sql                # 기존 51명 + 2건
 │  ├─ migrate-2026-11-21-questions.sql  # '선오공에게 질문하기' 표·버킷·정책
+│  ├─ migrate-2026-12-02-question-room.sql  # 「친구들의 질문방」 제목·공개 칸·set_question_room
 │  ├─ migrate-2026-11-21-push.sql       # 새 질문 알림 구독 표
 │  ├─ migrate-2026-11-21-kintoun-dragonball.sql  # 닉네임·근두운·드래곤볼 함수·표
 │  ├─ migrate-2026-11-21-dragonball-stars.sql   # 1~7성구 도감(성구 맵·랜덤 지급·지급 이력)
@@ -395,6 +414,7 @@ sunogong/
 ├─ tools/e2e-admin-end-study.mjs   # 관리자 「수업 종료」 실서비스 E2E(학원·숙제·일시정지·두 번 누름·자정 넘김·실제 세션 무사고)
 ├─ tools/check-admin-end-study.mjs # 배포된 관리자 실시간 탭 360px — 「수업 종료」 버튼·확인 창·학생 화면 전환 + 스크린샷
 ├─ tools/check-admin-calendar.mjs # 배포된 관리자 화면 — 공부기록 달력·날짜 상세·일괄/개별 드래곤볼·두 선 그래프·「푼 숙제」·학생 「지난번 푼 문제 수」 + 스크린샷(검증 학생은 끝나고 삭제)
+├─ tools/check-question-room.mjs # 배포된 화면 — 질문방 제목·공개/가리기·학생 목록·검색·상세 영상 재생·익명성·7일 정리 + 스크린샷(검증 데이터는 끝나고 삭제)
 ├─ tools/check-homework-ui.mjs  # 배포된 화면 360px — 학생 숙제 제출 창·홈 승인 표시·관리자 숙제관리 상세 + 스크린샷(개발용)
 └─ src/
    ├─ main.tsx, App.tsx, index.css

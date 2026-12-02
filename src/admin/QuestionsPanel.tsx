@@ -26,6 +26,14 @@ import {
   type MediaKind,
   type QuestionFilter,
 } from '../lib/questionBoard'
+import {
+  ROOM_TITLE_FALLBACK_HINT,
+  ROOM_TITLE_MAX,
+  isRoomPublished,
+  normalizeRoomTitle,
+  resolveRoomTitle,
+  roomBadgeText,
+} from '../lib/questionRoom'
 import type { StudyQuestion } from '../lib/types'
 import { PushNotifyPanel } from './PushNotifyPanel'
 import { AdminSection, EmptyBlock, ErrorBlock, LoadingBlock } from './ui'
@@ -49,6 +57,10 @@ interface EditorState {
   file: File | null
   fileKind: MediaKind | null
   removeMedia: boolean
+  /** 친구들의 질문방 제목 (비우면 질문 내용·날짜로 채운다) */
+  roomTitle: string
+  /** 친구들에게 공개 (기본 ON, 이미 가려 둔 답변은 그대로 OFF) */
+  roomPublish: boolean
 }
 
 interface QuestionsPanelProps {
@@ -81,6 +93,12 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
     value: editor?.answer ?? '',
     onValueChange: (answer) => setEditor((prev) => (prev ? { ...prev, answer } : prev)),
     maxLength: QUESTION_ANSWER_MAX,
+  })
+  /* 질문방 제목 — 답변 글과 같은 이유로 uncontrolled 로 둔다 (한글 조합 중 깜빡임 방지) */
+  const roomTitleField = useImeField<HTMLInputElement>({
+    value: editor?.roomTitle ?? '',
+    onValueChange: (roomTitle) => setEditor((prev) => (prev ? { ...prev, roomTitle } : prev)),
+    maxLength: ROOM_TITLE_MAX,
   })
 
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -142,6 +160,12 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
       file: null,
       fileKind: null,
       removeMedia: false,
+      /* 처음 답변을 달면 제목은 질문 메모로 채워 두고, 이미 가려 둔 답변은 가린 채로 연다.
+       * (질문방 기능 전에 단 답변은 제목이 없으니 공개 기본 ON 으로 연다) */
+      roomTitle: normalizeRoomTitle(question.room_title) || resolveRoomTitle(question, ''),
+      roomPublish: isAnswered(question)
+        ? isRoomPublished(question) || normalizeRoomTitle(question.room_title) === ''
+        : true,
     })
     setEditorError(null)
     if (fileRef.current) fileRef.current.value = ''
@@ -174,7 +198,13 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
       setEditorBusy(false)
       return
     }
-    const saved = res.data
+    let saved = res.data
+
+    /* 답변 저장 뒤 질문방 제목·공개를 함께 저장한다 (비운 제목은 질문 내용·날짜로 채움) */
+    const roomTitle = resolveRoomTitle(saved, editor.roomTitle)
+    const room = await questionsApi.setQuestionRoom(saved.id, roomTitle, editor.roomPublish)
+    if (room.ok) saved = { ...saved, ...room.data }
+
     setQuestions((prev) => {
       const next = sortQuestionsForAdmin(prev.map((item) => (item.id === saved.id ? mergeQuestion(item, saved) : item)))
       onUnansweredChange?.(countUnanswered(next))
@@ -183,9 +213,22 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
     void questionsApi
       .signQuestionMedia([saved.answer_media_path])
       .then((signed) => setUrls((prev) => ({ ...prev, ...signed })))
+
+    if (!room.ok) {
+      /* 답변은 저장됐다 — 창을 열어 둔 채 질문방 설정만 다시 고치게 한다 */
+      setEditor((prev) => (prev ? { ...prev, question: saved, roomTitle } : prev))
+      setEditorError(`답변은 저장했어요. ${room.error}`)
+      setEditorBusy(false)
+      return
+    }
+
     setEditorBusy(false)
     setEditor(null)
-    showToast('답변을 저장했어요. 학생 홈에 새 답변으로 표시돼요.')
+    showToast(
+      isRoomPublished(saved)
+        ? '답변을 저장했어요. 친구들의 질문방에 올렸어요.'
+        : '답변을 저장했어요. 이 답변은 친구들에게 가렸어요.',
+    )
   }
 
   const removeQuestion = async () => {
@@ -276,7 +319,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
 
       <AdminSection
         title="선오공에게 온 질문"
-        description="학생이 올린 문제 사진에 선오공이(선생님)가 답합니다. 답변에는 해설지 사진이나 훈노트 영상(50MB 이하)을 붙일 수 있어요."
+        description="학생이 올린 문제 사진에 선오공이(선생님)가 답합니다. 답변에는 해설지 사진이나 훈노트 영상(50MB 이하)을 붙일 수 있고, 「친구들의 질문방」 제목을 붙여 공개하면 다른 학생들도 제목으로 찾아볼 수 있어요."
         actions={
           <button type="button" className="btn-ghost border border-blue-line text-[12px]" onClick={() => void load()}>
             새로고침
@@ -288,8 +331,8 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
             <div className="min-w-0">
               <p className="text-[12.5px] font-bold text-navy">오래된 질문 자동 정리</p>
               <p className="mt-0.5 text-[11px] leading-relaxed text-navy/50">
-                {retentionLabel(QUESTION_RETENTION_DAYS)}. 질문함을 열 때 자동으로 지워서 Supabase 무료 용량(1GB)을
-                넘지 않게 관리해요.
+                {retentionLabel(QUESTION_RETENTION_DAYS)}. 질문방에 공개한 질문도 7일 뒤 함께 정리돼요. 질문함을 열 때
+                자동으로 지워서 Supabase 무료 용량(1GB)을 넘지 않게 관리해요.
               </p>
             </div>
             <button
@@ -399,6 +442,21 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                       {answerStateLabel(question)}
                     </span>
                   </div>
+                  {roomBadgeText(question) ? (
+                    <div className="mt-1 flex px-3.5">
+                      <span
+                        data-room-badge={question.room_published ? 'published' : 'hidden'}
+                        title={roomBadgeText(question) ?? undefined}
+                        className={`max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          question.room_published
+                            ? 'bg-[#1D4A9B]/10 text-[#1D4A9B]'
+                            : 'bg-[#EEF1F7] text-navy/45'
+                        }`}
+                      >
+                        {roomBadgeText(question)}
+                      </span>
+                    </div>
+                  ) : null}
 
                   <div className="mt-2 px-3.5">
                     <button
@@ -655,13 +713,61 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
               )}
             </div>
 
+            <div className="rounded-2xl border border-blue-line bg-gradient-to-b from-[#F7FAFF] to-white px-3.5 py-3.5" data-room-editor="true">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-bold text-navy">🎬 친구들의 질문방</span>
+                <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold text-blue-brand">
+                  {editor.roomPublish ? '학생 화면에 올라가요' : '학생 화면에서 가려요'}
+                </span>
+              </div>
+              <input
+                {...roomTitleField}
+                type="text"
+                data-room-title-input="true"
+                placeholder="예) 1-2 셤대비2 16번"
+                aria-label="질문방 제목"
+                className="mt-2 w-full rounded-xl border border-blue-line bg-white px-3 py-2.5 text-[13.5px] font-bold text-navy placeholder:font-semibold placeholder:text-navy/30 focus:outline-none focus:ring-2 focus:ring-blue-brand/30"
+              />
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold leading-snug text-navy/40">{ROOM_TITLE_FALLBACK_HINT}</span>
+                <span className="shrink-0 text-[10px] font-semibold text-navy/35 tabular">
+                  {normalizeRoomTitle(editor.roomTitle).length}/{ROOM_TITLE_MAX}자
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center gap-2.5 border-t border-blue-line pt-2.5">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={editor.roomPublish}
+                  aria-label="친구들에게 공개"
+                  data-room-publish-switch={editor.roomPublish ? 'on' : 'off'}
+                  onClick={() => setEditor((prev) => (prev ? { ...prev, roomPublish: !prev.roomPublish } : prev))}
+                  className={`flex h-7 w-12 shrink-0 items-center rounded-full px-1 transition ${
+                    editor.roomPublish ? 'bg-navy' : 'bg-navy/20'
+                  }`}
+                >
+                  <span
+                    className={`block h-5 w-5 rounded-full bg-white shadow transition ${
+                      editor.roomPublish ? 'translate-x-5' : ''
+                    }`}
+                  />
+                </button>
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-bold text-navy">친구들에게 공개</p>
+                  <p className="text-[10.5px] font-semibold leading-snug text-navy/45">
+                    끄면 「이 답변은 가리기」 — 질문방에서 내려가고 질문한 친구만 봐요
+                  </p>
+                </div>
+              </div>
+            </div>
+
             {editorError ? (
               <div className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-500">{editorError}</div>
             ) : null}
 
             <p className="rounded-xl bg-[#F5F0FF] px-3 py-2 text-[11px] leading-relaxed text-[#4A28A0]/80">
               저장하면 학생 홈의 <strong>선오공에게 질문하기</strong>에 <strong>새 답변</strong> 배지가 뜨고, 답변 완료
-              7일 뒤에는 질문 사진·영상과 함께 자동으로 정리돼요.
+              7일 뒤에는 질문 사진·영상과 함께 자동으로 정리돼요(질문방에서도 내려가요).
             </p>
           </div>
         ) : null}

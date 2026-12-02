@@ -98,6 +98,24 @@ import {
   sortQuestionsForAdmin,
   validateAnswerMedia,
 } from '../src/lib/questionBoard'
+import {
+  countPublishedRoom,
+  fallbackRoomTitle,
+  filterRoomQuestions,
+  formatRoomDate,
+  isRoomPublished,
+  matchesRoomQuery,
+  normalizeRoomTitle,
+  publishedRoomQuestions,
+  resolveRoomTitle,
+  roomAnsweredAtText,
+  roomBadgeText,
+  roomCountText,
+  roomDetailSubtitle,
+  roomMetaLine,
+  roomSubtitle,
+  sortRoomQuestions,
+} from '../src/lib/questionRoom'
 import { isMobileOrTablet, isStudentScreenBlocked, readDeviceFingerprint } from '../src/lib/device'
 import {
   adminSessionState,
@@ -1133,6 +1151,67 @@ eq('질문: 메모 최대 길이', normalizeMemo('가'.repeat(QUESTION_MEMO_MAX 
 eq('질문: 답변은 줄바꿈 유지', normalizeAnswer('  첫 줄\r\n둘째 줄  '), '첫 줄\n둘째 줄')
 eq('질문: 시각 표시(한국 시간)', formatQuestionTime('2026-11-20T05:05:00Z'), '11월 20일 (금) 14:05')
 eq('질문: 시각 표시(값 없음)', formatQuestionTime(null), '')
+
+/* 친구들의 질문방 — 제목 다듬기·폴백·검색·공개 배지 (2026-12-02) */
+eq('질문방: 제목 공백 정리', normalizeRoomTitle('  1-2   셤대비2\n16번 '), '1-2 셤대비2 16번')
+eq('질문방: 제목 40자 제한', [normalizeRoomTitle('가'.repeat(40)).length, normalizeRoomTitle('가'.repeat(50)).length], [40, 40])
+eq('질문방: 제목 비면 빈 문자열', [normalizeRoomTitle(null), normalizeRoomTitle('   ')], ['', ''])
+eq('질문방: 제목이 없으면 질문 메모로', fallbackRoomTitle(answeredQuestion), '3번에서 막혔어요')
+eq('질문방: 메모도 없으면 날짜로', fallbackRoomTitle({ memo: null, created_at: '2026-11-20T05:00:00Z' }), '11월 20일 질문')
+eq('질문방: 긴 메모는 40자로 자름', fallbackRoomTitle({ memo: '가'.repeat(60), created_at: '2026-11-20T05:00:00Z' }).length, 40)
+eq('질문방: 메모가 공백뿐이면 날짜로', fallbackRoomTitle({ memo: '   ', created_at: '2026-12-02T01:00:00Z' }), '12월 2일 질문')
+eq(
+  '질문방: 제목을 비우고 저장해도 오류 없이 폴백',
+  [resolveRoomTitle(answeredQuestion, ''), resolveRoomTitle(answeredQuestion, '  '), resolveRoomTitle(answeredQuestion, '  1-2 16번 ')],
+  ['3번에서 막혔어요', '3번에서 막혔어요', '1-2 16번'],
+)
+
+const roomPublished: StudyQuestion = {
+  ...answeredQuestion,
+  id: 'r1',
+  room_title: '1-2 셤대비2 16번',
+  room_published: true,
+  room_published_at: '2026-12-01T03:00:00Z',
+}
+const roomOlder: StudyQuestion = {
+  ...answeredQuestion,
+  id: 'r2',
+  room_title: '2-1 시험대비 8번',
+  room_published: true,
+  room_published_at: '2026-11-30T03:00:00Z',
+}
+const roomImage: StudyQuestion = {
+  ...roomOlder,
+  id: 'r3',
+  room_title: '3-1 수학 5단원 22번',
+  answer_media_path: 'answers/r3-1-token.jpg',
+  room_published_at: '2026-11-29T03:00:00Z',
+}
+const roomHidden: StudyQuestion = { ...answeredQuestion, id: 'r4', room_title: '가린 답변', room_published: false }
+const roomNoTitle: StudyQuestion = { ...answeredQuestion, id: 'r5', room_title: null, room_published: true }
+const roomList = [roomOlder, roomHidden, roomPublished, roomImage, roomNoTitle, questionBase]
+eq('질문방: 공개 기준(공개+제목)', [isRoomPublished(roomPublished), isRoomPublished(roomHidden), isRoomPublished(roomNoTitle), isRoomPublished(questionBase)], [true, false, false, false])
+eq('질문방: 공개된 것만', publishedRoomQuestions(roomList).map((q) => q.id), ['r2', 'r1', 'r3'])
+eq('질문방: 공개 수', [countPublishedRoom(roomList), countPublishedRoom([]), countPublishedRoom(null)], [3, 0, 0])
+eq('질문방: 최근 공개 순', sortRoomQuestions(publishedRoomQuestions(roomList)).map((q) => q.id), ['r1', 'r2', 'r3'])
+eq('질문방: 검색(그대로)', filterRoomQuestions(roomList, '1-2 셤대비2 16번').map((q) => q.id), ['r1'])
+eq('질문방: 검색(공백 무시)', filterRoomQuestions(roomList, '1-2셤대비216번').map((q) => q.id), ['r1'])
+eq('질문방: 검색(일부만)', filterRoomQuestions(roomList, '셤대비2').map((q) => q.id), ['r1'])
+eq('질문방: 검색(가린 질문은 안 나옴)', filterRoomQuestions(roomList, '가린').length, 0)
+eq('질문방: 검색(없는 말)', filterRoomQuestions(roomList, '없는문제').length, 0)
+eq('질문방: 검색어 비면 전부', filterRoomQuestions(roomList, '   ').length, 3)
+eq('질문방: 검색은 대소문자 무시', matchesRoomQuery('Chapter 2 Review', 'chapter'), true)
+eq('질문방: 목록 메타(영상)', roomMetaLine(roomPublished), '12월 1일 · 영상')
+eq('질문방: 목록 메타(사진)', roomMetaLine(roomImage), '11월 29일 · 사진')
+eq('질문방: 목록 메타(첨부 없음)', roomMetaLine({ ...roomPublished, answer_media_path: null }), '12월 1일 · 설명')
+eq('질문방: 개수 표시', [roomCountText(12), roomCountText(0), roomCountText(Number.NaN)], ['12개', '0개', '0개'])
+eq('질문방: 목록 부제', roomSubtitle(3), '선생님 설명이 붙은 질문 3개')
+eq('질문방: 관리자 배지(공개)', roomBadgeText(roomPublished), '공개중 · 1-2 셤대비2 16번')
+eq('질문방: 관리자 배지(가림)', roomBadgeText(roomHidden), '공개 안 함')
+eq('질문방: 관리자 배지(답변 전)', roomBadgeText(questionBase), null)
+eq('질문방: 상세 머리말(답변한 날)', roomDetailSubtitle(roomPublished), '선생님 설명 · 11월 20일')
+eq('질문방: 답변 시각', roomAnsweredAtText(roomPublished), '11월 20일 (금) 15:00')
+eq('질문방: 날짜 표시(값 없음)', [formatRoomDate(null), roomAnsweredAtText({ ...roomPublished, answered_at: null })], ['', ''])
 
 eq('질문: 사진 경로', questionImagePath('abc-123', 1700000000000, 'tok123'), 'abc-123/1700000000000-tok123.jpg')
 eq('질문: 사진 경로(이상한 글자 제거)', questionImagePath('a/b:c', 1, 't'), 'abc/1-t.jpg')

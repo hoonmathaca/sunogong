@@ -98,6 +98,71 @@ export const listAllQuestions = (limit = 300) =>
       .limit(limit),
   )
 
+/**
+ * 친구들의 질문방 — 선생님이 공개한 질문만, 최근 공개한 것이 먼저.
+ * 학생에게는 질문한 친구의 이름·학년을 함께 읽지 않는다 (익명).
+ */
+export const listPublishedQuestions = (limit = 200) =>
+  run<StudyQuestion[]>(() =>
+    supabase
+      .from('study_questions')
+      .select('*')
+      .eq('room_published', true)
+      .not('room_title', 'is', null)
+      .order('room_published_at', { ascending: false })
+      .limit(limit),
+  )
+
+/** 공개된 질문 수 (학생 홈 카드 배지) */
+export const countPublishedQuestions = () =>
+  run<number>(() =>
+    supabase
+      .from('study_questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('room_published', true)
+      .not('room_title', 'is', null)
+      .then((res) => ({ data: res.count ?? 0, error: res.error })),
+  )
+
+/**
+ * 질문방 공개/가리기 — 제목을 다듬고 공개 시각을 남긴다.
+ * (답변 없는 질문은 공개할 수 없다 — set_question_room 함수가 같은 규칙으로 막는다)
+ */
+export async function setQuestionRoom(
+  questionId: string,
+  title: string,
+  published: boolean,
+): Promise<ApiResult<StudyQuestion>> {
+  if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
+  try {
+    const { data, error } = await supabase.rpc('set_question_room', {
+      p_question_id: questionId,
+      p_title: title,
+      p_published: published,
+    })
+    if (error) return fail(describeRoomError(error.message))
+    const row = (Array.isArray(data) ? data[0] : data) as StudyQuestion | null
+    if (!row) return fail('질문방 설정을 저장하지 못했어요. 다시 시도해 주세요.')
+    return { ok: true, data: row }
+  } catch (error) {
+    console.warn('[sunogong] 질문방 설정 실패:', error)
+    return fail(describeRoomError(error instanceof Error ? error.message : String(error)))
+  }
+}
+
+/** 질문방 공개·가리기 오류를 읽을 수 있는 말로 */
+export function describeRoomError(message: string): string {
+  const lower = (message ?? '').toLowerCase()
+  if (lower.includes('question_not_answered')) return '답변을 먼저 저장해야 질문방에 공개할 수 있어요.'
+  if (lower.includes('question_room_title_required')) return '질문방 제목을 적어 주세요.'
+  if (lower.includes('question_not_found')) return '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
+  if (lower.includes('study_questions_room_title_len')) return '질문방 제목은 40자까지 쓸 수 있어요.'
+  if (lower.includes('set_question_room') || lower.includes('schema cache')) {
+    return '질문방 기능을 아직 준비 중이에요. 조금 뒤에 다시 시도해 주세요.'
+  }
+  return describeQuestionError(message)
+}
+
 /** 학생이 아직 열지 않은 답변 수 (홈 배지) */
 export const countUnreadAnswers = (studentId: string) =>
   run<number>(() =>

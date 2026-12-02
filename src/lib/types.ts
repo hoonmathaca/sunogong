@@ -117,6 +117,13 @@ export interface StudyQuestion {
   student_read_at: string | null
   created_at: string
   updated_at: string
+  /* ── 친구들의 질문방 (2026-12-02) ── */
+  /** 선생님이 적은 질문방 제목 (가리면 null 이 아님 — 제목은 남겨 둔다) */
+  room_title?: string | null
+  /** 친구들에게 공개했는지 (기본 false) */
+  room_published?: boolean | null
+  /** 공개한 시각 (가리면 null) */
+  room_published_at?: string | null
   /** 아직 제출 전인 초안 줄 (사진·문제 수만 저장 — 목록에는 안 보인다) */
   draft_active?: boolean
   /** 초안에 입력해 둔 문제 수 */
