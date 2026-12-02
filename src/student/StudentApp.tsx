@@ -219,10 +219,11 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
 
   /* 브라우저·안드로이드 뒤로가기 — 앱 안에서는 화면만 되돌리고, 홈에서는 두 번 눌러야 종료한다.
    * (첫 뒤로가기: '뒤로가기 한 번 더 누르면 종료됩니다' 안내 → 2초 안에 한 번 더 누르면 코드 화면으로) */
-  const backGuarded = Boolean(student) && (phase === 'home' || phase === 'questions' || phase === 'room' || phase === 'result')
+  const backGuarded = phase === 'choose' || (Boolean(student) && phase !== 'code')
   useEffect(() => {
     if (!backGuarded) return undefined
-    if (!backGuardPushed.current) {
+    /* 지금 기록 칸에 가드가 없을 때만 한 칸 쌓는다 (새로 열거나 다시 들어와도 한 번은 막히게) */
+    if (window.history.state?.sunogongBackGuard !== true) {
       try {
         window.history.pushState({ sunogongBackGuard: true }, '')
         backGuardPushed.current = true
@@ -241,10 +242,16 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
         setRoomBackSignal((value) => value + 1)
         return
       }
-      if (phase !== 'home') {
+      if (phase === 'choose') {
+        setCandidates([])
+        setPhase('code')
+        return
+      }
+      if (phase === 'questions' || phase === 'result' || phase === 'room') {
         setPhase('home')
         return
       }
+      /* 홈·타이머(공부 화면)는 두 번 눌러야 종료 (2026-12-02) */
       const now = Date.now()
       if (now - backArmedAt.current <= 2000) {
         backArmedAt.current = 0

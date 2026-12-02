@@ -99,10 +99,13 @@ try {
     await page.waitForTimeout(500)
   }
   const enterCode = async () => {
-    await page.goto(`${base}/`, { waitUntil: 'networkidle' })
-    await page.evaluate(() => localStorage.removeItem('sunogong.current-student'))
-    await page.reload({ waitUntil: 'networkidle' })
-    await page.waitForTimeout(700)
+    /* 앱 안에서 종료(코드 화면)한 경우에는 그 화면에서 바로 다시 들어간다 (실제 사용과 같게) */
+    if ((await keypad.count()) === 0) {
+      await page.goto(`${base}/`, { waitUntil: 'networkidle' })
+      await page.evaluate(() => localStorage.removeItem('sunogong.current-student'))
+      await page.reload({ waitUntil: 'networkidle' })
+      await page.waitForTimeout(700)
+    }
     for (const digit of code) {
       await page.getByRole('button', { name: digit, exact: true }).click()
     }
@@ -165,21 +168,45 @@ try {
   await goBack()
   check('4 목록 뒤로가기 → 홈', await isHome())
 
-  /* ── 5) 홈 두 번 뒤로가기 뒤 데이터 그대로 ──────────────────── */
+  /* ── 5) 안내만으로는 공부를 만들지 않는다 ─────────────────── */
   const sessions = await run(supabase.from('study_sessions').select('id').eq('student_id', student.id))
   const logs = await run(supabase.from('study_logs').select('id').eq('student_id', student.id))
   check('5 안내만으로는 공부 세션·기록을 만들지 않음', sessions.length === 0 && logs.length === 0)
+
+  /* ── 6) 타이머(공부 화면)도 두 번 눌러야 종료 ───────────────── */
+  await page.getByRole('button', { name: /숙제 공부 시작/ }).click()
+  await page.waitForTimeout(1800)
+  const pauseButton = page.getByRole('button', { name: '일시정지' })
+  check('6 숙제 타이머 열림', (await pauseButton.count()) > 0)
+  await goBack()
+  check('6 타이머 첫 뒤로가기: 안내가 뜬다', (await toast.count()) === 1)
+  check('6 타이머 첫 뒤로가기: 화면 그대로', (await pauseButton.count()) > 0 && (await keypad.count()) === 0)
+  await goBack()
+  await page.waitForTimeout(900)
+  check('6 타이머 두 번째 뒤로가기: 코드 화면으로 종료', (await keypad.count()) === 1)
+  const running = await run(supabase.from('study_sessions').select('id,status,kind').eq('student_id', student.id))
+  check(
+    '6 종료해도 공부 세션은 서버에 그대로 (앱은 다시 들어오면 이어짐)',
+    running.length >= 1 && running.some((row) => row.status !== 'finished'),
+    JSON.stringify(running),
+  )
 } catch (error) {
   failed += 1
   console.log('EXCEPTION', error instanceof Error ? error.stack : String(error))
 } finally {
   if (browser) await browser.close().catch(() => {})
   await supabase.from('study_questions').delete().eq('student_id', student.id)
+  await supabase.from('study_sessions').delete().eq('student_id', student.id)
+  await supabase.from('study_logs').delete().eq('student_id', student.id)
   await supabase.from('students').delete().eq('id', student.id)
   const leftQuestions = await run(supabase.from('study_questions').select('id').eq('student_id', student.id))
   const leftStudent = await run(supabase.from('students').select('id').eq('id', student.id))
-  console.log(`정리: 학생 ${leftStudent.length} · 질문 ${leftQuestions.length}`)
-  if (leftQuestions.length || leftStudent.length) failed += 1
+  const leftSessions = await run(supabase.from('study_sessions').select('id').eq('student_id', student.id))
+  const leftLogs = await run(supabase.from('study_logs').select('id').eq('student_id', student.id))
+  console.log(
+    `정리: 학생 ${leftStudent.length} · 질문 ${leftQuestions.length} · 세션 ${leftSessions.length} · 기록 ${leftLogs.length}`,
+  )
+  if (leftQuestions.length || leftStudent.length || leftSessions.length || leftLogs.length) failed += 1
   console.log(failed === 0 ? 'ALL STUDENT EXIT CHECKS PASSED' : `${failed} FAILED`)
   process.exit(failed === 0 ? 0 : 1)
 }
