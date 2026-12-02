@@ -10,6 +10,19 @@ import {
   posterStudentLabel,
   rankingPosterFilename,
 } from '../src/lib/rankingPoster'
+import {
+  currentSemester,
+  parseSemesterKey,
+  rankingPeriodRange,
+  semesterChoices,
+  semesterKey,
+  semesterLabel,
+  semesterRange,
+  yearChoices,
+  yearLabel,
+  yearRange,
+  type RankingPeriodSelection,
+} from '../src/lib/rankingPeriod'
 
 import {
   academyTimeText,
@@ -2025,6 +2038,99 @@ eq('포스터 줄: 25명은 6명만 싣고 18명 접기', [crowded.shown, crowde
 eq('포스터 줄: 접어도 줄 높이는 하한 이상', crowded.rowH >= POSTER_MIN_ROW_H, true)
 eq('포스터 줄: 한 명 넘치면 그 한 명만 접는다', [posterRowPlan(8, 228).shown, posterRowPlan(8, 228).hidden], [6, 1])
 eq('포스터 줄: 한 명짜리 카드는 가운데', posterRowPlan(1, 228).rowH, 228)
+
+/* ------------------------------------------------------------------ */
+/* 관리자 랭킹 기간 — 학기별·연간·전체 누적 첫 기록일 (2026-12-02)      */
+/* ------------------------------------------------------------------ */
+
+/* 그 날짜가 속한 학기 — 1·2월은 지난해 2학기 */
+eq('기간: 3월 1일은 1학기 시작', currentSemester('2026-03-01'), { year: 2026, semester: 1 })
+eq('기간: 8월 31일까지 1학기', currentSemester('2026-08-31'), { year: 2026, semester: 1 })
+eq('기간: 9월 1일부터 2학기', currentSemester('2026-09-01'), { year: 2026, semester: 2 })
+eq('기간: 12월은 2학기', currentSemester('2026-12-02'), { year: 2026, semester: 2 })
+eq('기간: 1월은 지난해 2학기', currentSemester('2026-01-15'), { year: 2025, semester: 2 })
+eq('기간: 2월 말일도 지난해 2학기', currentSemester('2026-02-28'), { year: 2025, semester: 2 })
+
+/* 학기·연간 범위 */
+eq('기간: 1학기 범위', semesterRange(2026, 1), { start: '2026-03-01', end: '2026-08-31' })
+eq('기간: 2학기 범위(다음 해 2월 말일)', semesterRange(2026, 2), { start: '2026-09-01', end: '2027-02-28' })
+eq('기간: 윤년 다음 해는 2월 29일까지', semesterRange(2023, 2), { start: '2023-09-01', end: '2024-02-29' })
+eq('기간: 연간 범위', yearRange(2026), { start: '2026-01-01', end: '2026-12-31' })
+eq('기간: 학기 이름', [semesterLabel(2026, 2), yearLabel(2026)], ['2026년 2학기', '2026년 연간'])
+
+/* 고른 기간의 범위·이름 */
+const pickRange = (patch: Partial<RankingPeriodSelection>, today = '2026-12-02', firstRecord: string | null = '2026-11-20') =>
+  rankingPeriodRange(
+    { period: 'this', pickedMonth: '2026-12', pickedYear: 2026, pickedSemester: 2, ...patch },
+    today,
+    firstRecord,
+  )
+
+eq('기간: 전체 누적은 실제 첫 기록일부터', pickRange({ period: 'all' }), {
+  start: '2026-11-20',
+  end: '2026-12-02',
+  label: '전체 누적',
+})
+eq('기간: 기록이 없으면 오늘 하루', pickRange({ period: 'all' }, '2026-12-02', null), {
+  start: '2026-12-02',
+  end: '2026-12-02',
+  label: '전체 누적',
+})
+eq('기간: 첫 기록일이 오늘보다 뒤면 오늘', pickRange({ period: 'all' }, '2026-12-02', '2027-01-05').start, '2026-12-02')
+eq('기간: 이번 학기는 오늘까지', pickRange({ period: 'semester' }), {
+  start: '2026-09-01',
+  end: '2026-12-02',
+  label: '2026년 2학기',
+})
+eq('기간: 지난 학기는 끝까지', pickRange({ period: 'semester', pickedSemester: 1 }), {
+  start: '2026-03-01',
+  end: '2026-08-31',
+  label: '2026년 1학기',
+})
+eq('기간: 학기 이름은 고른 해·학기 그대로', pickRange({ period: 'semester', pickedYear: 2025, pickedSemester: 2 }), {
+  start: '2025-09-01',
+  end: '2026-02-28',
+  label: '2025년 2학기',
+})
+eq('기간: 올해 연간은 오늘까지', pickRange({ period: 'year' }), {
+  start: '2026-01-01',
+  end: '2026-12-02',
+  label: '2026년 연간',
+})
+eq('기간: 지난해 연간은 12월 31일까지', pickRange({ period: 'year', pickedYear: 2025 }), {
+  start: '2025-01-01',
+  end: '2025-12-31',
+  label: '2025년 연간',
+})
+eq('기간: 아직 오지 않은 학기는 오늘로 접는다', pickRange({ period: 'semester', pickedYear: 2027, pickedSemester: 1 }), {
+  start: '2026-12-02',
+  end: '2026-12-02',
+  label: '2027년 1학기',
+})
+eq('기간: 이번 달은 1일부터 오늘까지', pickRange({ period: 'this' }), {
+  start: '2026-12-01',
+  end: '2026-12-02',
+  label: '2026년 12월',
+})
+
+/* 학기·연도 선택 목록 — 최신부터, 첫 기록이 있는 해까지 */
+eq('기간: 학기 목록(첫 기록 2026-11-20)', semesterChoices('2026-11-20', '2026-12-02').map((c) => c.label), [
+  '2026년 2학기',
+  '2026년 1학기',
+])
+eq('기간: 학기 목록은 첫 기록 연도까지', semesterChoices('2025-05-01', '2026-12-02').map((c) => c.label), [
+  '2026년 2학기',
+  '2026년 1학기',
+  '2025년 2학기',
+  '2025년 1학기',
+])
+eq('기간: 1월에는 지난해 2학기부터 보여 준다', semesterChoices(null, '2026-01-15').map((c) => c.label), ['2025년 2학기', '2025년 1학기'])
+eq('기간: 학기 목록에 아직 오지 않은 학기는 없다', semesterChoices('2026-11-20', '2026-12-02').some((c) => c.label === '2027년 1학기'), false)
+eq('기간: 연도 목록은 올해부터 첫 기록 연도까지', yearChoices('2024-05-01', '2026-12-02'), [2026, 2025, 2024])
+eq('기간: 기록이 없으면 올해만', yearChoices(null, '2026-12-02'), [2026])
+eq('기간: 학기 선택 값', [semesterKey(2026, 2), parseSemesterKey('2026-1'), parseSemesterKey('abc')], ['2026-2', { year: 2026, semester: 1 }, null])
+
+/* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
 void (async () => {

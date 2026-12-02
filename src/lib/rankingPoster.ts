@@ -7,7 +7,7 @@
  *   - 캔버스는 좌표를 직접 잡으므로 이름·기록이 겹치거나 잘리지 않게 폭을 재서 줄임표를 붙일 수 있다.
  *   - 모바일 크롬에서도 `<a download>` 로 바로 내려받힌다(브라우저 인쇄 대화상자를 거치지 않는다).
  *
- * 제목·파일명은 **지금 고른 기간(이번 달 / 지난달 / 월 선택 / 전체 누적)** 과 학년 필터를 그대로 따른다.
+ * 제목·파일명은 **지금 고른 기간(이번 달 / 지난달 / 월 선택 / 학기별 / 연간 / 전체 누적)** 과 학년 필터를 그대로 따른다.
  * 학원 이름은 이 파일에 박지 않고 `academy.ts`(VITE_ACADEMY_NAME)에서 가져온다 — 다른 학원 배포에도 그대로 쓴다.
  */
 
@@ -40,8 +40,8 @@ export interface PosterSection {
 }
 
 export interface PosterInput {
-  /** 제목에 들어가는 기간 — `2026년 11월` 또는 `전체 누적`. */
-  monthLabel: string;
+  /** 제목에 들어가는 기간 — `2026년 11월`, `2026년 2학기`, `2026년 연간`, `전체 누적`. */
+  periodLabel: string;
   /** `전체 학년` 또는 `중2` 같은 학년 표기. */
   gradeLabel: string;
   /** 기간 시작·끝(YYYY-MM-DD). 배너 아래 작은 글씨. */
@@ -304,10 +304,10 @@ function drawBanner(ctx: CanvasRenderingContext2D, input: PosterInput): void {
   roundRectPath(ctx, x + 24 + labelWidth + 10, y + 27, 120, 1.6, 1);
   ctx.fill();
 
-  // 제목 — `2026년 11월 명예의 전당`
+  // 제목 — `2026년 11월 명예의 전당` / `2026년 2학기 명예의 전당` / `2026년 연간 명예의 전당`
   setFont(ctx, 800, 34);
   ctx.fillStyle = '#FFFFFF';
-  const title = `${input.monthLabel} 명예의 전당`;
+  const title = `${input.periodLabel} 명예의 전당`;
   ctx.fillText(ellipsize(ctx, title, w - 190), x + 24, y + 84);
 
   // 부제
@@ -498,7 +498,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, input: PosterInput): void {
     setFont(ctx, 800, 22);
     ctx.fillStyle = '#334155';
     ctx.textAlign = 'center';
-    ctx.fillText(`${input.monthLabel}에는 아직 기록이 없어요`, PAGE_W / 2, boxY + 120);
+    ctx.fillText(`${input.periodLabel}에는 아직 기록이 없어요`, PAGE_W / 2, boxY + 120);
     setFont(ctx, 400, 12.5);
     ctx.fillStyle = '#94A3B8';
     ctx.fillText(`${APP_NAME}에 공부 기록이 쌓이면 이 자리에 TOP3가 나옵니다`, PAGE_W / 2, boxY + 152);
@@ -603,9 +603,10 @@ export function academyNameOf(input: Pick<PosterInput, 'academyName'>): string {
   return name || ACADEMY_NAME;
 }
 
-/** 파일명 — `학원이름_2026년_11월_랭킹.pdf` (학년을 고르면 `_중2` 가 붙는다). */
-export function rankingPosterFilename(academyName: string, monthLabel: string, gradeLabel: string): string {
-  const period = monthLabel === '전체 누적' ? '전체누적' : monthLabel.replace(/\s+/g, '_');
+/** 파일명 — `학원이름_2026년_11월_랭킹.pdf`, `학원이름_2026년_2학기_랭킹.pdf`, `학원이름_2026년_연간_랭킹.pdf`
+ *  (학년을 고르면 `_중2` 가 붙는다). */
+export function rankingPosterFilename(academyName: string, periodLabel: string, gradeLabel: string): string {
+  const period = periodLabel === '전체 누적' ? '전체누적' : periodLabel.replace(/\s+/g, '_');
   const grade = gradeLabel && gradeLabel !== '전체 학년' ? `_${gradeLabel.replace(/\s+/g, '')}` : '';
   const name = String(academyName ?? '').trim() || ACADEMY_NAME;
   /* 파일 이름에 쓸 수 없는 글자만 지운다(학원 이름에 `/` 가 들어가도 저장이 막히지 않게) */
@@ -662,7 +663,7 @@ export async function createRankingPosterPdf(input: PosterInput): Promise<{ blob
   canvas.height = 0;
   return {
     blob: buildA4PdfFromJpeg(jpeg, pixelWidth, pixelHeight),
-    filename: rankingPosterFilename(academyNameOf(input), input.monthLabel, input.gradeLabel),
+    filename: rankingPosterFilename(academyNameOf(input), input.periodLabel, input.gradeLabel),
   };
 }
 

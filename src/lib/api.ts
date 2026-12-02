@@ -350,6 +350,42 @@ export async function listStudentLogs(
   return listLogsFiltered(start, end, studentId)
 }
 
+/**
+ * 선오공에 기록이 처음 남은 날 (YYYY-MM-DD) — 랭킹 `전체 누적` 기간의 시작일.
+ * 하루 기록(study_logs)과 끝난 공부 세션(study_sessions) 가운데 가장 이른 날짜를 본다.
+ * 기록이 하나도 없으면 null. (2026-12-02 — `2000.01.01 ~` 대신 실제 첫 기록일을 쓴다)
+ */
+export async function firstRecordDate(): Promise<ApiResult<string | null>> {
+  if (!isSupabaseConfigured) return { ok: false, error: NOT_CONFIGURED_MESSAGE }
+  try {
+    const [logs, sessions] = await Promise.all([
+      supabase.from('study_logs').select('date').order('date', { ascending: true }).limit(1).maybeSingle(),
+      supabase
+        .from('study_sessions')
+        .select('date')
+        .eq('status', 'finished')
+        .order('date', { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+    ])
+    if (logs.error) {
+      console.warn('[sunogong] first record query failed:', logs.error.message)
+      return { ok: false, error: friendlyError(logs.error.message) }
+    }
+    /* 세션 표를 못 읽어도 하루 기록만으로 답한다 — 랭킹 화면은 그대로 보여 준다 */
+    const dates: string[] = []
+    const logDate = (logs.data as { date?: string } | null)?.date
+    if (logDate) dates.push(logDate)
+    const sessionDate = (sessions.data as { date?: string } | null)?.date
+    if (!sessions.error && sessionDate) dates.push(sessionDate)
+    if (dates.length === 0) return { ok: true, data: null }
+    return { ok: true, data: dates.sort()[0] }
+  } catch (error) {
+    console.warn('[sunogong] first record query failed:', error)
+    return { ok: false, error: friendlyError(error) }
+  }
+}
+
 async function listLogsFiltered(
   start: string,
   end: string,

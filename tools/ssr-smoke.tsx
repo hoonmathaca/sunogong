@@ -1015,6 +1015,12 @@ const statsSplitChecks: [string, boolean][] = [
   ['랭킹 PDF: 「📄 PDF 저장」 버튼', rankingHtml.includes('📄 PDF 저장')],
   ['랭킹 PDF: 버튼 설명', rankingHtml.includes('A4 1장 포스터로 내려받아요')],
   ['랭킹 PDF: 옛 「이미지로 저장」 없음', !rankingHtml.includes('이미지로 저장')],
+  /* 2026-12-02 — 기간에 학기별·연간 추가 (전체 누적은 실제 첫 기록일부터) */
+  [
+    '랭킹 기간: 여섯 가지(이번 달·지난달·월 선택·학기별·연간·전체 누적)',
+    ['이번 달', '지난달', '월 선택', '학기별', '연간', '전체 누적'].every((label) => rankingHtml.includes(`>${label}<`)),
+  ],
+  ['랭킹 기간: 학기·연간 안내', rankingHtml.includes('학기별·연간으로도 볼 수 있어요')],
 ]
 for (const [name, ok] of statsSplitChecks) {
   if (!ok) failed += 1

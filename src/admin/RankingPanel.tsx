@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { matchesGradeFilter, normalizeGrade, type GradeFilter } from '../lib/grades'
 import * as api from '../lib/api'
-import {
-  currentMonthKst,
-  formatMinutes,
-  monthRange,
-  shiftMonth,
-  todayKst,
-} from '../lib/time'
+import { currentMonthKst, formatMinutes, todayKst } from '../lib/time'
 import {
   buildStats,
   indexLogs,
@@ -31,9 +25,17 @@ import {
 import type { Student, StudyLog } from '../lib/types'
 import { ACADEMY_NAME } from '../lib/academy'
 import { downloadRankingPoster, posterStudentLabel, type PosterSection } from '../lib/rankingPoster'
+import {
+  currentSemester,
+  parseSemesterKey,
+  rankingPeriodRange,
+  semesterChoices,
+  semesterKey,
+  yearChoices,
+  type RankingPeriod,
+  type Semester,
+} from '../lib/rankingPeriod'
 import { AdminSection, EmptyBlock, ErrorBlock, GradeFilterSelect, LoadingBlock } from './ui'
-
-type Period = 'this' | 'last' | 'pick' | 'all'
 
 interface RankingPanelProps {
   students: Student[]
@@ -44,29 +46,30 @@ interface RankingPanelProps {
 
 const MEDALS = ['bg-amber-400 text-white', 'bg-slate-300 text-white', 'bg-amber-600/80 text-white']
 
-function periodRange(period: Period, pickedMonth: string, today: string): { start: string; end: string; label: string } {
-  const current = currentMonthKst()
-  const clamp = (end: string) => (end > today ? today : end)
-  if (period === 'this') {
-    const range = monthRange(current)
-    return { start: range.start, end: clamp(range.end), label: `${current.slice(0, 4)}년 ${Number(current.slice(5, 7))}월` }
-  }
-  if (period === 'last') {
-    const last = shiftMonth(current, -1)
-    const range = monthRange(last)
-    return { start: range.start, end: clamp(range.end), label: `${last.slice(0, 4)}년 ${Number(last.slice(5, 7))}월` }
-  }
-  if (period === 'pick') {
-    const range = monthRange(pickedMonth)
-    return { ...range, label: `${pickedMonth.slice(0, 4)}년 ${Number(pickedMonth.slice(5, 7))}월` }
-  }
-  return { start: '2000-01-01', end: today, label: '전체 누적' }
-}
+/** 기간 버튼 — 이번 달 / 지난달 / 월 선택 / 학기별 / 연간 / 전체 누적 */
+const PERIOD_OPTIONS: { key: RankingPeriod; label: string }[] = [
+  { key: 'this', label: '이번 달' },
+  { key: 'last', label: '지난달' },
+  { key: 'pick', label: '월 선택' },
+  { key: 'semester', label: '학기별' },
+  { key: 'year', label: '연간' },
+  { key: 'all', label: '전체 누적' },
+]
+
+/** 기간 아래에서 연도·학기를 고르는 선택 상자 — 학년 선택과 같은 모양 */
+const PERIOD_SELECT_CLASS =
+  'rounded-xl border border-blue-line bg-white px-2.5 py-1.5 text-[12px] font-bold text-navy focus:outline-none focus:ring-2 focus:ring-blue-brand/30'
+
+/** 전체 누적은 첫 기록일이 시작일 뿐, 조회는 그 이전까지 훑어 어떤 기록도 빠지지 않게 한다 */
+const ALL_TIME_QUERY_START = '2000-01-01'
 
 export function RankingPanel({ students, studentsLoading, studentsError, reloadStudents }: RankingPanelProps): JSX.Element {
   const today = todayKst()
-  const [period, setPeriod] = useState<Period>('this')
+  const [period, setPeriod] = useState<RankingPeriod>('this')
   const [pickedMonth, setPickedMonth] = useState(currentMonthKst())
+  /* 학기별·연간 — 처음에는 오늘 기준 학기·올해가 골라져 있다 */
+  const [pickedYear, setPickedYear] = useState(() => currentSemester(todayKst()).year)
+  const [pickedSemester, setPickedSemester] = useState<Semester>(() => currentSemester(todayKst()).semester)
   const [grade, setGrade] = useState<GradeFilter>('전체')
   const [logs, setLogs] = useState<StudyLog[]>([])
   const [loading, setLoading] = useState(true)
@@ -74,12 +77,42 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
   const [refreshKey, setRefreshKey] = useState(0)
   const [posterBusy, setPosterBusy] = useState(false)
   const [posterNotice, setPosterNotice] = useState<string | null>(null)
+  /** 선오공에 기록이 처음 남은 날 — `전체 누적`의 시작일 (아직 못 읽었으면 null) */
+  const [firstRecord, setFirstRecord] = useState<string | null>(null)
 
-  const { start, end, label } = useMemo(() => periodRange(period, pickedMonth, today), [period, pickedMonth, today])
+  /* 첫 기록 날짜 — 화면의 `전체 누적` 배너와 PDF 포스터가 같은 날짜를 쓴다 */
+  useEffect(() => {
+    let alive = true
+    void api.firstRecordDate().then((res) => {
+      if (!alive) return
+      if (res.ok) setFirstRecord(res.data)
+      /* 못 읽으면 불러온 기록의 가장 이른 날로 대신한다 (아래 earliestLog) */
+    })
+    return () => {
+      alive = false
+    }
+  }, [refreshKey])
+
+  const earliestLog = useMemo(
+    () => (logs.length === 0 ? null : logs.reduce((min, log) => (log.date < min ? log.date : min), logs[0].date)),
+    [logs],
+  )
+  const firstRecordOrLog = firstRecord ?? earliestLog
+
+  const { start, end, label } = useMemo(
+    () =>
+      rankingPeriodRange(
+        { period, pickedMonth, pickedYear, pickedSemester },
+        today,
+        firstRecordOrLog,
+      ),
+    [period, pickedMonth, pickedYear, pickedSemester, today, firstRecordOrLog],
+  )
+  const queryStart = period === 'all' ? ALL_TIME_QUERY_START : start
 
   const load = useCallback(async () => {
     setLoading(true)
-    const res = await api.listLogs(start, end)
+    const res = await api.listLogs(queryStart, end)
     if (res.ok) {
       setLogs(res.data)
       setError(null)
@@ -87,7 +120,7 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
       setError(res.error)
     }
     setLoading(false)
-  }, [start, end])
+  }, [queryStart, end])
 
   useEffect(() => {
     void load()
@@ -107,7 +140,13 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     [students, grade],
   )
   const index = useMemo(() => indexLogs(logs), [logs])
-  const stats = useMemo(() => buildStats(filtered, index, start, end), [filtered, index, start, end])
+  const stats = useMemo(() => buildStats(filtered, index, queryStart, end), [filtered, index, queryStart, end])
+
+  /* 학기별·연간 선택 상자 — 첫 기록이 있는 해부터 올해(이번 학기)까지 */
+  const semesters = useMemo(() => semesterChoices(firstRecordOrLog, today), [firstRecordOrLog, today])
+  const years = useMemo(() => yearChoices(firstRecordOrLog, today), [firstRecordOrLog, today])
+  const semesterValue = semesterKey(pickedYear, pickedSemester)
+  const yearValue = String(pickedYear)
 
   const streakRanking = useMemo<RankedEntry[]>(() => {
     const items = stats.map((stat) => {
@@ -207,7 +246,8 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
       ]
       const filename = await downloadRankingPoster({
         academyName: ACADEMY_NAME,
-        monthLabel: period === 'all' ? '전체 누적' : label,
+        /* `2026년 11월` · `2026년 2학기` · `2026년 연간` · `전체 누적` — 화면과 같은 이름 */
+        periodLabel: label,
         gradeLabel: grade === '전체' ? '전체 학년' : grade,
         rangeStart: start,
         rangeEnd: end,
@@ -275,11 +315,14 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     </div>
   )
 
+  const hasAnyRecord = Boolean(firstRecordOrLog)
+  const rangeText = period === 'all' && !hasAnyRecord ? '아직 기록이 없어요' : `${start} ~ ${end}`
+
   return (
     <div className="space-y-4">
       <AdminSection
         title="기간"
-        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요. PDF 저장은 지금 고른 기간·학년 그대로 A4 1장 포스터로 내려받아요."
+        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 학기별·연간으로도 볼 수 있어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요. PDF 저장은 지금 고른 기간·학년 그대로 A4 1장 포스터로 내려받아요."
         actions={
           <>
             <button
@@ -297,32 +340,80 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
           </>
         }
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: 'this', label: '이번 달' },
-              { key: 'last', label: '지난달' },
-              { key: 'pick', label: '월 선택' },
-              { key: 'all', label: '전체 누적' },
-            ] as { key: Period; label: string }[]
-          ).map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              onClick={() => setPeriod(option.key)}
-              className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold transition ${
-                period === option.key ? 'bg-navy text-white shadow-soft' : 'border border-blue-line text-navy/60 hover:bg-blue-soft'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setPeriod(option.key)}
+                aria-pressed={period === option.key}
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold transition ${
+                  period === option.key ? 'bg-navy text-white shadow-soft' : 'border border-blue-line text-navy/60 hover:bg-blue-soft'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
 
-          {period === 'pick' ? (
-            <input type="month" value={pickedMonth} onChange={(event) => setPickedMonth(event.target.value || currentMonthKst())} />
+            <GradeFilterSelect value={grade} onChange={setGrade} className="ml-auto" />
+          </div>
+
+          {/* 고른 기간의 연도·학기 — 기간 버튼 아래 한 줄에 둔다(360px에서 버튼과 섞이지 않게) */}
+          {period === 'pick' || period === 'semester' || period === 'year' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {period === 'pick' ? (
+                <input
+                  type="month"
+                  aria-label="기간 달"
+                  className={PERIOD_SELECT_CLASS}
+                  value={pickedMonth}
+                  onChange={(event) => setPickedMonth(event.target.value || currentMonthKst())}
+                />
+              ) : null}
+
+              {period === 'semester' ? (
+                <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-navy/60">
+                  학기
+                  <select
+                    aria-label="학기"
+                    className={PERIOD_SELECT_CLASS}
+                    value={semesters.some((choice) => choice.key === semesterValue) ? semesterValue : semesters[0]?.key ?? semesterValue}
+                    onChange={(event) => {
+                      const next = parseSemesterKey(event.target.value)
+                      if (!next) return
+                      setPickedYear(next.year)
+                      setPickedSemester(next.semester)
+                    }}
+                  >
+                    {semesters.map((choice) => (
+                      <option key={choice.key} value={choice.key}>
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              {period === 'year' ? (
+                <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-navy/60">
+                  연도
+                  <select
+                    aria-label="연도"
+                    className={PERIOD_SELECT_CLASS}
+                    value={years.some((year) => String(year) === yearValue) ? yearValue : String(years[0] ?? pickedYear)}
+                    onChange={(event) => setPickedYear(Number(event.target.value))}
+                  >
+                    {years.map((year) => (
+                      <option key={year} value={String(year)}>
+                        {year}년
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
           ) : null}
-
-          <GradeFilterSelect value={grade} onChange={setGrade} className="ml-auto" />
         </div>
       </AdminSection>
 
@@ -348,8 +439,8 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
             <p className="text-[11px] font-semibold text-white/60">선오공 랭킹</p>
             <p className="mt-1 text-[26px] font-extrabold leading-tight">{label}</p>
             <p className="mt-1 text-[11px] text-white/50">
-              {grade === '전체' ? '전체 학년' : grade} · {start} ~ {end}
-              {period === 'all' ? ' (역대 최장 연속)' : ''}
+              {grade === '전체' ? '전체 학년' : grade} · {rangeText}
+              {period === 'all' && hasAnyRecord ? ' (역대 최장 연속)' : ''}
             </p>
           </div>
 
