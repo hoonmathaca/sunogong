@@ -1,5 +1,5 @@
 /** 순수 함수(날짜·집계·랭킹) 점검용 테스트 (개발용) */
-import { addDays, formatHMS, formatMinutes, formatMinutesCompact, kstDateString, monthRange, rangeDates, weekRange, weekdayOf, kstDayEndMs, kstMidnightMs } from '../src/lib/time'
+import { addDays, formatHMS, formatMinutes, formatMinutesCompact, kstDateString, monthRange, rangeDates, weekRange, weekdayOf, kstDayEndMs, kstMidnightMs, kstDayStartIso } from '../src/lib/time'
 import { buildStats, hasScopedLog, indexLogs, longestStreakAllTime, longestStreakInRange, rankByKind, rankEntries, rankValue, scopeLabel, scopeShortLabel, scopedDays, scopedLogMinutes, scopedLogProblems, scopedMinutes, scopedProblems, splitLog, splitPercents, studentsWithoutKind, sumSplits } from '../src/lib/stats'
 import { editTotals, editValuesFromLog, normalizeEditValues } from '../src/lib/logEdit'
 import {
@@ -178,6 +178,8 @@ import {
   dragonName,
   dragonSummaryText,
   dragonTotal,
+  dayGrantSubText,
+  summarizeDayGrants,
   EMPTY_DRAGONBALLS,
   EMPTY_DRAGONS,
   endProblemsText,
@@ -362,6 +364,13 @@ eq('자정(23:59 KST)', new Date(kstDayEndMs('2026-11-19')).toISOString(), '2026
 eq('다음 자정(00:00 KST)', new Date(kstMidnightMs('2026-11-19')).toISOString(), '2026-11-19T15:00:00.000Z')
 eq('달 끝 다음 자정', new Date(kstMidnightMs('2026-11-30')).toISOString(), '2026-11-30T15:00:00.000Z')
 eq('KST 날짜 문자열', kstDateString(Date.parse('2026-11-19T15:30:00Z')), '2026-11-20')
+
+/* '오늘 쏜 드래곤볼' 하루 경계 — UTC 15:00 가 KST 다음 날 00:00 */
+eq('하루 시작(KST)', kstDayStartIso('2026-12-03'), '2026-12-03T00:00:00+09:00')
+eq('하루 시작(KST) = 전날 15:00Z', Date.parse(kstDayStartIso('2026-12-03')), Date.parse('2026-12-02T15:00:00Z'))
+eq('하루 시작(KST) 이상한 값', kstDayStartIso('2026-12-3'), '')
+eq('어제 19:10 KST 는 오늘 것이 아니다', Date.parse('2026-12-02T10:10:48Z') < Date.parse(kstDayStartIso('2026-12-03')), true)
+eq('오늘 00:00 KST 는 오늘 것이다', Date.parse('2026-12-02T15:00:00Z') >= Date.parse(kstDayStartIso('2026-12-03')), true)
 
 /* 표시 형식 */
 eq('분 표시 60', formatMinutes(60), '1시간')
@@ -798,6 +807,31 @@ eq('드래곤볼: 결과 안내(전체)', grantResultText(3, 2, 'all'), '공부 
 eq('드래곤볼: 결과 안내(개별)', grantResultText(1, 1, 'single'), '드래곤볼 1개를 쏘았어요.')
 eq('드래곤볼: 결과 안내(개별·성구)', grantResultText(1, 2, 'single', [7, 4]), '드래곤볼 2개 — 7성구 · 4성구')
 eq('드래곤볼: 받을 학생 없음', grantResultText(0, 1, 'all'), '드래곤볼을 받을 학생이 없어요.')
+
+/* '오늘 쏜 드래곤볼' — 최근 12건(이력 목록)을 더하던 오류의 회귀 점검 (2026-12-03) */
+eq(
+  '오늘 쏜: 오늘 기록만 더한다',
+  summarizeDayGrants([
+    { student_id: 'a', amount: 1 },
+    { student_id: 'b', amount: 1 },
+    { student_id: 'c', amount: 1 },
+  ]),
+  { grants: 3, amount: 3, students: 3 },
+)
+eq('오늘 쏜: 한 학생 여러 번은 1명', summarizeDayGrants([{ student_id: 'a', amount: 2 }, { student_id: 'a', amount: 1 }]), {
+  grants: 2,
+  amount: 3,
+  students: 1,
+})
+eq('오늘 쏜: 기록 없으면 0개', summarizeDayGrants([]), { grants: 0, amount: 0, students: 0 })
+eq('오늘 쏜: null 이어도 터지지 않는다', summarizeDayGrants(null), { grants: 0, amount: 0, students: 0 })
+eq('오늘 쏜: 이상한 개수는 0으로', summarizeDayGrants([{ student_id: 'a', amount: Number.NaN }]), {
+  grants: 1,
+  amount: 0,
+  students: 1,
+})
+eq('오늘 쏜: 카드 아래 문구', dayGrantSubText({ grants: 5, amount: 5, students: 5 }), '5번 기록 · 5명')
+eq('오늘 쏜: 아직 없으면', dayGrantSubText({ grants: 0, amount: 0, students: 0 }), '아직 없어요')
 
 /* 1~7성구 도감 */
 const dexSample = { '1': 0, '2': 0, '3': 0, '4': 2, '5': 0, '6': 1, '7': 0 }

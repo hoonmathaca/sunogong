@@ -902,6 +902,10 @@ const kintounChecks: [string, boolean][] = [
   ['근두운: 관리자 전체 쏘기 버튼', kintounPanelHtml.includes('명에게 쏘기')],
   ['근두운: 관리자 쉬는 중 포함', kintounPanelHtml.includes('쉬는 중인 학생도 포함')],
   ['근두운: 관리자 지급 이력', kintounPanelHtml.includes('드래곤볼 지급 이력')],
+  /* '오늘 쏜 드래곤볼' — 최근 12건 합(12개)이 아니라 오늘 지급분(처음엔 0개)이 나와야 한다 (2026-12-03) */
+  ['근두운: 오늘 쏜 드래곤볼은 오늘 지급분', kintounPanelHtml.includes('오늘 쏜 드래곤볼')],
+  ['근두운: 오늘 쏜 드래곤볼 0개로 시작', kintounPanelHtml.includes('오늘 쏜 드래곤볼') && /오늘 쏜 드래곤볼[\s\S]{0,200}?>0개</.test(kintounPanelHtml)],
+  ['근두운: 오늘 쏜 카드에 12번 기록 없음', !kintounPanelHtml.includes('12번 기록')],
   ['근두운: 관리자 공부 중 목록', kintounPanelHtml.includes('지금 공부 중인 학생')],
   ['성구: 홈에 1~7성구 도감', homeHtml.includes('1~7성구 도감')],
   ['성구: 홈에 수집 현황(0/7종)', homeHtml.includes('0/7종 수집')],
