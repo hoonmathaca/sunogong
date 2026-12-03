@@ -301,6 +301,43 @@ export function dragonballSets(count: number): { sets: number; rest: number } {
   return { sets: Math.floor(total / DRAGONBALL_SET_SIZE), rest: total % DRAGONBALL_SET_SIZE }
 }
 
+/**
+ * 하루치 지급 이력(dragonball_grants) 한 줄 — '오늘 쏜 드래곤볼' 카드 계산용.
+ * 예전에는 최근 12건(이력 목록용)을 그대로 더해서 '오늘' 값처럼 보여 주었다(2026-12-03 수정).
+ */
+export interface DayGrantRow {
+  student_id: string
+  amount: number
+}
+
+/** 하루치 지급 합계 — 쏜 횟수 · 쏜 개수 · 받은 학생 수 */
+export interface DayGrantSummary {
+  /** 지급 기록 행 수 = 쏜 횟수 */
+  grants: number
+  /** 쏜 드래곤볼 개수 합 */
+  amount: number
+  /** 받은 학생 수 (같은 학생이 여러 번 받아도 1명) */
+  students: number
+}
+
+/** 그날 지급 이력 행들을 합계로 — 개수가 이상한 값은 0으로 본다 */
+export function summarizeDayGrants(rows: readonly DayGrantRow[] | null | undefined): DayGrantSummary {
+  const list = Array.isArray(rows) ? rows : []
+  const ids = new Set<string>()
+  let amount = 0
+  for (const row of list) {
+    amount += Math.max(0, Math.floor(Number(row?.amount ?? 0)) || 0)
+    if (typeof row?.student_id === 'string' && row.student_id) ids.add(row.student_id)
+  }
+  return { grants: list.length, amount, students: ids.size }
+}
+
+/** '오늘 쏜 드래곤볼' 카드 아래 작은 글씨 — '3번 기록 · 3명' */
+export function dayGrantSubText(summary: DayGrantSummary): string {
+  if (summary.grants <= 0) return '아직 없어요'
+  return `${summary.grants}번 기록 · ${summary.students}명`
+}
+
 /* ------------------------------------------------------------------ */
 /* 1~7성구 도감 계산                                                    */
 /* ------------------------------------------------------------------ */

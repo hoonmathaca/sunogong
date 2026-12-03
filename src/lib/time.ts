@@ -183,6 +183,15 @@ export function weekRange(endDate: string = todayKst()): { start: string; end: s
 }
 
 /**
+ * 그 날 00:00 KST 를 ISO 문자열로 — '2026-12-03T00:00:00+09:00'.
+ * DB(timestamptz) 시각 비교에 그대로 넘길 수 있어, '오늘' 범위를 KST 기준으로 자를 때 쓴다.
+ */
+export function kstDayStartIso(dateStr: string): string {
+  if (!isDateString(dateStr)) return ''
+  return `${dateStr}T00:00:00+09:00`
+}
+
+/**
  * 그 날 23:59 KST 의 epoch ms.
  * 한국은 UTC+9 고정이라 23:59 KST = 같은 날 14:59 UTC.
  */

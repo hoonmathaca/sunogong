@@ -15,13 +15,14 @@ import {
   adminSessionState,
   displayNickname,
   normalizeNickname,
+  type DayGrantRow,
   type DragonMap,
   type LiveBoard,
   type LiveStatus,
 } from './kintounBoard'
 import { normalizeKind, type SessionKind } from './kinds'
 import { isSupabaseConfigured, supabase } from './supabase'
-import { todayKst } from './time'
+import { addDays, kstDayStartIso, todayKst } from './time'
 import type { StudySession } from './types'
 
 /** 근두운·드래곤볼 표·함수가 아직 없을 때(마이그레이션 전) 보여 줄 말 */
@@ -371,6 +372,21 @@ export const listDragonballGrants = (limit = 20) =>
       .select('id,student_id,amount,mode,note,stars,created_at,students(name,nickname)')
       .order('created_at', { ascending: false })
       .limit(limit),
+  )
+
+/**
+ * 그 날(KST) 쏜 드래곤볼 이력만 — '오늘 쏜 드래곤볼' 카드 계산용 (2026-12-03).
+ * created_at 은 UTC(timestamptz)로 저장되므로 KST 하루 경계(+09:00)로 잘라서 읽는다.
+ * (예전에는 최근 12건 이력 목록을 그대로 더해 언제나 12개처럼 보였다)
+ */
+export const listDragonballGrantsOn = (date: string) =>
+  run<DayGrantRow[]>(() =>
+    supabase
+      .from('dragonball_grants')
+      .select('student_id,amount')
+      .gte('created_at', kstDayStartIso(date))
+      .lt('created_at', kstDayStartIso(addDays(date, 1)))
+      .limit(1000),
   )
 
 /** 지금 지급 이력 한 줄의 학생 이름 (닉네임 우선) */
