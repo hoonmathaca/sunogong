@@ -11,6 +11,7 @@ import type { StudyLog } from '../lib/types'
 import { formatDateKo, formatHMS, todayKst } from '../lib/time'
 import {
   DRAGONBALL_MAX_AMOUNT,
+  dayGrantSubText,
   dragonTotal,
   endStudyAlreadyText,
   endStudyDoneText,
@@ -23,10 +24,12 @@ import {
   parseEndProblems,
   SECRET_TICKET,
   starListText,
+  summarizeDayGrants,
   TICKET_BY_KEY,
   ticketChips,
   ticketCounts,
   ticketTotal,
+  type DayGrantSummary,
   type TicketKey,
 } from '../lib/kintounBoard'
 import type { Student } from '../lib/types'
@@ -103,6 +106,8 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
   const [shotKey, setShotKey] = useState(0)
   const [flashId, setFlashId] = useState<string | null>(null)
   const [history, setHistory] = useState<api.DragonballGrant[]>([])
+  /* 오늘 쏜 드래곤볼 — 이력 목록(최근 12건)이 아니라 오늘(KST) 지급분만 따로 더한다 */
+  const [todayGrants, setTodayGrants] = useState<DayGrantSummary>({ grants: 0, amount: 0, students: 0 })
   const [ticketUses, setTicketUses] = useState<api.TicketUse[]>([])
   const [ticketQuery, setTicketQuery] = useState('')
   /* 교환권 이름 찾기 — 1초 타이머·5초 새로고침이 도는 화면이라 한글 조합이 지워지지 않게 uncontrolled 로 둔다 */
@@ -130,13 +135,15 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [live, grants, uses, logs] = await Promise.all([
+    const [live, grants, uses, logs, dayGrants] = await Promise.all([
       api.listLiveSessions(),
       api.listDragonballGrants(12),
       api.listTicketUses(12),
       listLogs(today, today),
+      api.listDragonballGrantsOn(today),
     ])
     if (logs.ok) setTodayLogs(logs.data)
+    if (dayGrants.ok) setTodayGrants(summarizeDayGrants(dayGrants.data))
     if (live.ok) {
       setRows(live.data.rows)
       setFetchedAt(Date.now())
@@ -148,7 +155,7 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
     if (grants.ok) setHistory(grants.data)
     if (uses.ok) setTicketUses(uses.data)
     setLoading(false)
-  }, [])
+  }, [today])
 
   useEffect(() => {
     void load()
@@ -372,8 +379,8 @@ export function KintounPanel({ students, studentsLoading, studentsError, reloadS
         <StatCard label="드래곤볼 쏠 대상" value={`${targets.length}명`} sub={includePaused ? '쉬는 중 포함' : '공부 중만'} tone="homework" />
         <StatCard
           label="오늘 쏜 드래곤볼"
-          value={`${history.reduce((sum, item) => sum + Math.max(0, Number(item.amount ?? 0)), 0)}개`}
-          sub={`${history.length}번 기록`}
+          value={`${todayGrants.amount}개`}
+          sub={dayGrantSubText(todayGrants)}
         />
       </div>
 
