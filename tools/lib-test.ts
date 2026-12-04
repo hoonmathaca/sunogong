@@ -2119,9 +2119,10 @@ eq('포스터: 파일명에 못 쓰는 글자는 지운다', rankingPosterFilena
 eq('포스터 줄: 3명은 그대로', posterRowPlan(3, 228), { shown: 3, hidden: 0, rowH: 76, topGap: 0 })
 eq('포스터 줄: 7명까지는 그대로', [posterRowPlan(6, 228).hidden, posterRowPlan(7, 228).hidden], [0, 0])
 const crowded = posterRowPlan(25, 228)
-eq('포스터 줄: 25명은 6명만 싣고 18명 접기', [crowded.shown, crowded.hidden], [6, 18])
+eq('포스터 줄: 25명은 6명만 싣고 19명 접기', [crowded.shown, crowded.hidden], [6, 19])
+eq('포스터 줄: 싣지 못한 사람을 빠짐없이 센다', crowded.shown + crowded.hidden, 25)
 eq('포스터 줄: 접어도 줄 높이는 하한 이상', crowded.rowH >= POSTER_MIN_ROW_H, true)
-eq('포스터 줄: 한 명 넘치면 그 한 명만 접는다', [posterRowPlan(8, 228).shown, posterRowPlan(8, 228).hidden], [6, 1])
+eq('포스터 줄: 두 명 넘치면 두 명을 접는다', [posterRowPlan(8, 228).shown, posterRowPlan(8, 228).hidden], [6, 2])
 eq('포스터 줄: 한 명짜리 카드는 가운데', posterRowPlan(1, 228).rowH, 228)
 
 /* ------------------------------------------------------------------ */

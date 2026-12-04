@@ -284,8 +284,10 @@ export function posterRowPlan(entryCount: number, area: number): PosterRowPlan {
   const count = Math.max(0, Math.floor(entryCount || 0))
   const height = Math.max(0, area || 0)
   const maxRows = Math.max(1, Math.floor(height / POSTER_MIN_ROW_H))
-  const hidden = Math.max(0, count - maxRows)
-  const shown = hidden > 0 ? Math.max(1, maxRows - 1) : count
+  /* 동점이 많으면 마지막 줄을 `…외 N명` 안내에 내주고 한 명을 덜 싣는다 */
+  const shown = count > maxRows ? Math.max(1, maxRows - 1) : count
+  /* 접는 인원은 **싣지 못한 사람 수** 그대로 — 예전에는 `count - maxRows` 라 한 명이 빠져 보였다(2026-12-04) */
+  const hidden = Math.max(0, count - shown)
   const slots = shown + (hidden > 0 ? 1 : 0)
   const rowH = height / Math.max(1, slots)
   return { shown, hidden, rowH, topGap: Math.max(0, (height - rowH * slots) / 2) }
