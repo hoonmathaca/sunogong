@@ -331,6 +331,8 @@ try {
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${shotDir}/sunogong-ranking-streak-360.png`, fullPage: true })
   await checkStreakPeriod('지난달', prevStart, prevEnd)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await checkStreakPeriod('전체 누적', '2000-01-01', todayStr)
 } finally {
   if (browser) await browser.close().catch(() => {})
 }

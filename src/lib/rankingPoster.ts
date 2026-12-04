@@ -128,6 +128,9 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 }
 
 /** 폭을 넘으면 줄을 나누는 도우미 — 글자 단위로 재서 넘치지 않게 한다 */
+/** 마침표·쉼표 같은 글자는 줄 첫 칸에 오지 않게 한다(한국어 줄바꿈 관례) */
+const NO_LINE_START = '.,·、)]}」』”’!?:;%'
+
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
   let current = '';
@@ -138,7 +141,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
       continue;
     }
     const next = current + ch;
-    if (current && ctx.measureText(next).width > maxWidth) {
+    if (current && ctx.measureText(next).width > maxWidth && !NO_LINE_START.includes(ch)) {
       lines.push(current);
       current = ch;
     } else {

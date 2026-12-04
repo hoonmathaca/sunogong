@@ -276,8 +276,8 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
           tone: 'note',
           entries: [],
           lines: [
-            '🔥 연속 학원 공부 — 🏫 학원 공부한 평일(월~금)만 셉니다. 토·일은 빼고, 금요일 다음 월요일도 이어집니다.',
-            '🔥 연속 숙제 공부 — 🏠 숙제 공부한 날을 토·일 포함 모든 요일로 셉니다.',
+            '· 연속 학원 공부 — 학원 공부한 평일(월~금)만 셉니다. 토·일은 빼고, 금요일 다음 월요일도 이어집니다.',
+            '· 연속 숙제 공부 — 숙제 공부한 날을 토·일 포함 모든 요일로 셉니다.',
           ],
         },
       ]
