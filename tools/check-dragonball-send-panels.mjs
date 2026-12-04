@@ -160,11 +160,13 @@ try {
   )
 
   /* 카드 본문을 누르면 예전처럼 검토 창이 열린다 */
+  await page.locator('main').screenshot({ path: `${shotDir}/sunogong-homework-dragonball-bar-1280.png` })
+  await card.screenshot({ path: `${shotDir}/sunogong-homework-dragonball-card-1280.png` })
   await card.getByText(STUDENT_NAME).click()
   const reviewDialog = page.getByRole('dialog', { name: '숙제 제출 확인' })
   await reviewDialog.waitFor({ state: 'visible', timeout: 8000 })
   check('숙제관리: 카드 본문 → 검토 창', await reviewDialog.isVisible())
-  await page.screenshot({ path: `${shotDir}/sunogong-homework-dragonball-bar-1280.png` })
+  await page.screenshot({ path: `${shotDir}/sunogong-homework-dragonball-review-1280.png` })
   await reviewDialog.getByRole('button', { name: '닫기' }).first().click()
   await page.waitForTimeout(500)
 
@@ -177,7 +179,12 @@ try {
 
   const before = await ballCount()
   await sendBtn.click()
-  await page.waitForTimeout(2500)
+  await page
+    .getByText(`${STUDENT_NAME}에게 드래곤볼 3개를 쐈어요`)
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+    .catch(() => {})
+  await page.waitForTimeout(600)
   const bodyAfterSend = (await page.locator('body').innerText()).replace(/\s+/g, ' ')
   check('숙제관리: 쏘기 버튼은 검토 창을 열지 않음', !(await reviewDialog.isVisible().catch(() => false)))
   check(
@@ -191,7 +198,7 @@ try {
   check('숙제관리: 지급 이력 — 개수·모드·메모', [grant1?.amount, grant1?.mode, grant1?.note], [3, 'single', '숙제관리'])
   check('숙제관리: 지급 이력 — 성구 3개', Array.isArray(grant1?.stars) && grant1.stars.length === 3, JSON.stringify(grant1?.stars))
   await page.waitForTimeout(4000)
-  await page.screenshot({ path: `${shotDir}/sunogong-homework-dragonball-sent-1280.png` })
+  await page.locator('main').screenshot({ path: `${shotDir}/sunogong-homework-dragonball-sent-1280.png` })
 
   /* ── 질문함 ─────────────────────────────────────────────────────── */
   await page.getByRole('button', { name: /^질문함/ }).first().click()
@@ -210,6 +217,7 @@ try {
   check('질문함: 카드 하단 🐉 알약 버튼', (await pill.count()) === 1)
   check('질문함: 버튼 문구「드래곤볼 1개 쏘기」', (await text(pill)).includes('드래곤볼 1개 쏘기'), await text(pill))
   await page.screenshot({ path: `${shotDir}/sunogong-questions-dragonball-bar-1280.png` })
+  await qCard.screenshot({ path: `${shotDir}/sunogong-questions-dragonball-card-1280.png` })
 
   await qBar.getByRole('button', { name: '1개 늘리기' }).click()
   await page.waitForTimeout(250)
@@ -217,7 +225,12 @@ try {
 
   const beforeQ = await ballCount()
   await pill.click()
-  await page.waitForTimeout(2500)
+  await page
+    .getByText(`${STUDENT_NAME}에게 드래곤볼 2개를 쐈어요`)
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+    .catch(() => {})
+  await page.waitForTimeout(600)
   const qBody = (await page.locator('body').innerText()).replace(/\s+/g, ' ')
   check(
     '질문함: 토스트 문구(이름·개수·성구)',
@@ -243,7 +256,12 @@ try {
 
   const beforeAsk = await ballCount()
   await askSend.click()
-  await page.waitForTimeout(2500)
+  await page
+    .getByText(`${STUDENT_NAME}에게 드래곤볼 2개를 쐈어요`)
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+    .catch(() => {})
+  await page.waitForTimeout(600)
   const askBody = (await page.locator('body').innerText()).replace(/\s+/g, ' ')
   check('답변 창: 쏘기 뒤에도 창은 그대로', await editor.isVisible())
   check(
@@ -286,7 +304,7 @@ try {
     JSON.stringify(smallSendBox),
   )
   check('360: 숙제관리 가로 넘침 없음', (await small.evaluate(() => document.documentElement.scrollWidth)) <= 360)
-  await small.screenshot({ path: `${shotDir}/sunogong-homework-dragonball-360.png` })
+  await small.locator('main').screenshot({ path: `${shotDir}/sunogong-homework-dragonball-360.png` })
 
   await small.getByRole('button', { name: /^질문함/ }).first().click()
   await small.waitForTimeout(1800)
@@ -299,7 +317,8 @@ try {
     JSON.stringify(smallPillBox),
   )
   check('360: 질문함 가로 넘침 없음', (await small.evaluate(() => document.documentElement.scrollWidth)) <= 360)
-  await small.screenshot({ path: `${shotDir}/sunogong-questions-dragonball-360.png` })
+  await small.locator('main').screenshot({ path: `${shotDir}/sunogong-questions-dragonball-360.png` })
+  await smallQCard.screenshot({ path: `${shotDir}/sunogong-questions-dragonball-card-360.png` })
   await narrow.close()
 } finally {
   if (browser) await browser.close()
