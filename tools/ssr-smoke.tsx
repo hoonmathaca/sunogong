@@ -1111,6 +1111,11 @@ const statsSplitChecks: [string, boolean][] = [
   ['달력: 이전·다음 달 버튼', dashboardHtml.includes('aria-label="이전 달"') && dashboardHtml.includes('aria-label="다음 달"')],
   ['분리: 미제출 학원·숙제 안내', dashboardHtml.includes('아래 숫자로 학원·숙제를 따로 볼 수 있어요')],
   ['분리: 랭킹 학원·숙제 분리 안내', rankingHtml.includes('전체 / 🏫 학원 / 🏠 숙제로 따로')],
+  /* 2026-12-04 — 연속 랭킹을 학원(평일만)·숙제(모든 요일)로 나눔 */
+  [
+    '연속: 랭킹 설명에 두 연속',
+    rankingHtml.includes('🔥 연속 학원 공부(평일만 · 주말 제외)') && rankingHtml.includes('🔥 연속 숙제 공부(모든 요일)'),
+  ],
   /* 2026-12-02 — 관리자 랭킹 A4 포스터 PDF (훈출에서 이식) */
   ['랭킹 PDF: 「📄 PDF 저장」 버튼', rankingHtml.includes('📄 PDF 저장')],
   ['랭킹 PDF: 버튼 설명', rankingHtml.includes('A4 1장 포스터로 내려받아요')],

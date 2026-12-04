@@ -9,10 +9,12 @@ import {
   longestStreakInRange,
   rankByKind,
   rankEntries,
+  scopedDates,
   scopedDays,
   scopedProblems,
   sortStudents,
   type RankedEntry,
+  type StatScope,
 } from '../lib/stats'
 import {
   displayNickname,
@@ -148,15 +150,34 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
   const semesterValue = semesterKey(pickedYear, pickedSemester)
   const yearValue = String(pickedYear)
 
-  const streakRanking = useMemo<RankedEntry[]>(() => {
-    const items = stats.map((stat) => {
-      const dates = index.get(stat.student.id)?.keys() ?? []
-      const value =
-        period === 'all' ? longestStreakAllTime(dates) : longestStreakInRange(dates, start, end)
-      return { student: stat.student, value, days: stat.submittedDays }
-    })
-    return rankEntries(items)
-  }, [stats, index, period, start, end])
+  /*
+   * 연속 일수 — 2026-12-04: 두 가지로 나눠 센다.
+   *   · 연속 학원 공부 — 🏫 학원 공부한 날만, **평일(월~금)만** 센다. 토·일은 빼고 끊지도 않는다(금→월 이어짐).
+   *   · 연속 숙제 공부 — 🏠 숙제 공부한 날을 **모든 요일(월~일)** 그대로 센다.
+   */
+  const streakRanking = useCallback(
+    (scope: Extract<StatScope, 'academy' | 'homework'>, weekdaysOnly: boolean): RankedEntry[] => {
+      const items = stats.map((stat) => {
+        const dates = scopedDates(stat.byDate, scope)
+        const value =
+          period === 'all'
+            ? longestStreakAllTime(dates, { weekdaysOnly })
+            : longestStreakInRange(dates, start, end, { weekdaysOnly })
+        return { student: stat.student, value, days: scopedDays(stat, scope) }
+      })
+      return rankEntries(items)
+    },
+    [stats, period, start, end],
+  )
+
+  const academyStreakRanking = useMemo(
+    () => streakRanking('academy', true),
+    [streakRanking],
+  )
+  const homeworkStreakRanking = useMemo(
+    () => streakRanking('homework', false),
+    [streakRanking],
+  )
 
   /* 공부시간 랭킹 — 전체 / 학원 공부 / 숙제 공부 따로 */
   const totalMinuteRanking = useMemo(() => rankByKind(stats, 'all'), [stats])
@@ -197,10 +218,16 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
         }))
       const sections: PosterSection[] = [
         {
-          title: '연속 공부 TOP3',
-          subtitle: period === 'all' ? '역대 최장' : '기간 내 최장',
+          title: '🔥 연속 학원 공부 TOP3',
+          subtitle: period === 'all' ? '역대 최장 · 평일만' : '기간 내 최장 · 평일만',
           tone: 'streak',
-          entries: toPosterEntries(streakRanking, (value) => `${value}일`),
+          entries: toPosterEntries(academyStreakRanking, (value) => `${value}일`),
+        },
+        {
+          title: '🔥 연속 숙제 공부 TOP3',
+          subtitle: period === 'all' ? '역대 최장 · 모든 요일' : '기간 내 최장 · 모든 요일',
+          tone: 'streak',
+          entries: toPosterEntries(homeworkStreakRanking, (value) => `${value}일`),
         },
         {
           title: '전체 공부시간 TOP3',
@@ -243,6 +270,16 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
           tone: 'problems',
           entries: toPosterEntries(homeworkProblemRanking, (value) => `${value}개`),
         },
+        /* 연속 일수를 세는 법 — 벽에 붙인 포스터만 보고도 두 연속의 차이를 알 수 있게 */
+        {
+          title: '📌 연속 일수 세는 법',
+          tone: 'note',
+          entries: [],
+          lines: [
+            '🔥 연속 학원 공부 — 🏫 학원 공부한 평일(월~금)만 셉니다. 토·일은 빼고, 금요일 다음 월요일도 이어집니다.',
+            '🔥 연속 숙제 공부 — 🏠 숙제 공부한 날을 토·일 포함 모든 요일로 셉니다.',
+          ],
+        },
       ]
       const filename = await downloadRankingPoster({
         academyName: ACADEMY_NAME,
@@ -272,48 +309,58 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     subtitle: string,
     entries: RankedEntry[],
     format: (value: number, entry: RankedEntry) => string,
-    emptyText = '아직 기록이 없어요',
-    note?: (entry: RankedEntry) => string | null,
-  ): JSX.Element => (
-    <div className="rounded-2xl border border-blue-line bg-white p-4">
-      <div className="flex items-baseline justify-between">
-        <h3 className="text-[14px] font-extrabold text-navy">{title}</h3>
-        <span className="text-[10px] font-semibold text-navy/40">{subtitle}</span>
-      </div>
+    options: {
+      emptyText?: string
+      hint?: string
+      note?: (entry: RankedEntry) => string | null
+    } = {},
+  ): JSX.Element => {
+    const { emptyText = '아직 기록이 없어요', hint, note } = options
+    return (
+      <div className="rounded-2xl border border-blue-line bg-white p-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-[14px] font-extrabold text-navy">{title}</h3>
+          <span className="shrink-0 text-[10px] font-semibold text-navy/40">{subtitle}</span>
+        </div>
 
-      {entries.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-blue-soft/70 px-3 py-5 text-center text-[12px] text-navy/40">{emptyText}</p>
-      ) : (
-        <ol className="mt-3 space-y-1.5">
-          {entries.map((entry) => (
-            <li key={entry.student.id}>
-              {/* 이름이 먼저 넉넉히 보이게 — 설명(note)은 아랫줄로 내려 이름을 밀어내지 않는다 */}
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                    MEDALS[entry.rank - 1] ?? 'bg-blue-soft text-navy/70'
-                  }`}
-                >
-                  {entry.rank}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-navy">
-                  {entry.student.name}
-                  <span className="ml-1 text-[10px] font-medium text-navy/40">{entry.student.grade}</span>
-                  {normalizeNickname(entry.student.nickname) ? (
-                    <span className="ml-1 text-[10px] font-semibold text-[#8A5400]/70">({displayNickname(entry.student.nickname)})</span>
-                  ) : null}
-                </span>
-                <span className="shrink-0 text-[12px] font-extrabold tabular text-blue-brand">{format(entry.value, entry)}</span>
-              </div>
-              {note ? (
-                <p className="ml-[34px] mt-0.5 break-keep text-[10px] font-bold leading-snug text-[#B07200]/70">{note(entry)}</p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  )
+        {hint ? (
+          <p className="mt-1 break-keep text-[10.5px] font-semibold leading-snug text-navy/45">{hint}</p>
+        ) : null}
+
+        {entries.length === 0 ? (
+          <p className="mt-3 rounded-xl bg-blue-soft/70 px-3 py-5 text-center text-[12px] text-navy/40">{emptyText}</p>
+        ) : (
+          <ol className="mt-3 space-y-1.5">
+            {entries.map((entry) => (
+              <li key={entry.student.id}>
+                {/* 이름이 먼저 넉넉히 보이게 — 설명(note)은 아랫줄로 내려 이름을 밀어내지 않는다 */}
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                      MEDALS[entry.rank - 1] ?? 'bg-blue-soft text-navy/70'
+                    }`}
+                  >
+                    {entry.rank}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-navy">
+                    {entry.student.name}
+                    <span className="ml-1 text-[10px] font-medium text-navy/40">{entry.student.grade}</span>
+                    {normalizeNickname(entry.student.nickname) ? (
+                      <span className="ml-1 text-[10px] font-semibold text-[#8A5400]/70">({displayNickname(entry.student.nickname)})</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-[12px] font-extrabold tabular text-blue-brand">{format(entry.value, entry)}</span>
+                </div>
+                {note ? (
+                  <p className="ml-[34px] mt-0.5 break-keep text-[10px] font-bold leading-snug text-[#B07200]/70">{note(entry)}</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    )
+  }
 
   const hasAnyRecord = Boolean(firstRecordOrLog)
   const rangeText = period === 'all' && !hasAnyRecord ? '아직 기록이 없어요' : `${start} ~ ${end}`
@@ -322,7 +369,7 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
     <div className="space-y-4">
       <AdminSection
         title="기간"
-        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 학기별·연간으로도 볼 수 있어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요. PDF 저장은 지금 고른 기간·학년 그대로 A4 1장 포스터로 내려받아요."
+        description="매달 1일에 이번 달 기준으로 자동 바뀌어요. 학기별·연간으로도 볼 수 있어요. 공부시간은 전체 / 🏫 학원 / 🏠 숙제로 따로 뽑아요. 연속은 🔥 연속 학원 공부(평일만 · 주말 제외) / 🔥 연속 숙제 공부(모든 요일) 두 가지로 따로 뽑아요. PDF 저장은 지금 고른 기간·학년 그대로 A4 1장 포스터로 내려받아요."
         actions={
           <>
             <button
@@ -440,11 +487,18 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
             <p className="mt-1 text-[26px] font-extrabold leading-tight">{label}</p>
             <p className="mt-1 text-[11px] text-white/50">
               {grade === '전체' ? '전체 학년' : grade} · {rangeText}
-              {period === 'all' && hasAnyRecord ? ' (역대 최장 연속)' : ''}
+              {period === 'all' && hasAnyRecord ? ' (연속은 역대 최장)' : ''}
             </p>
           </div>
 
-          {renderRanking('연속 공부 TOP3', period === 'all' ? '역대 최장' : '기간 내 최장', streakRanking, (value) => `${value}일`)}
+          {renderRanking('🔥 연속 학원 공부 TOP3', period === 'all' ? '역대 최장 · 평일만' : '기간 내 최장 · 평일만', academyStreakRanking, (value) => `${value}일`, {
+            hint: '🏫 학원 공부한 평일(월~금)만 세요 · 주말은 빼고, 금요일 다음 월요일도 이어져요',
+            emptyText: '아직 학원 공부 기록이 없어요',
+          })}
+          {renderRanking('🔥 연속 숙제 공부 TOP3', period === 'all' ? '역대 최장 · 모든 요일' : '기간 내 최장 · 모든 요일', homeworkStreakRanking, (value) => `${value}일`, {
+            hint: '🏠 숙제 공부한 날을 토·일 포함 모든 요일로 세요',
+            emptyText: '아직 숙제 공부 기록이 없어요',
+          })}
           {renderRanking('전체 공부시간 TOP3', '학원+숙제 합계', totalMinuteRanking, (value) => formatMinutes(value))}
           {renderRanking('🏫 학원 공부 TOP3', '기간 합계', academyMinuteRanking, (value) => formatMinutes(value))}
           {renderRanking('🏠 숙제 공부 TOP3', '기간 합계', homeworkMinuteRanking, (value) => formatMinutes(value))}
@@ -453,9 +507,11 @@ export function RankingPanel({ students, studentsLoading, studentsError, reloadS
             '지금 보유 · 일반용 1마리 = 성구 7개',
             dragonballRanking,
             (_value, entry) => `${dragonballTotal(entry.student.dragonballs)}개`,
-            '아직 드래곤볼을 받은 학생이 없어요',
-            (entry) =>
-              `🐲 일반용 ${dragonTotal(entry.student.dragons)}마리(${dragonColorKinds(entry.student.dragons)}/7색) · 🌈 무지개용 ${normalizeTicketCount(entry.student.rainbow_dragon_count)}마리`,
+            {
+              emptyText: '아직 드래곤볼을 받은 학생이 없어요',
+              note: (entry) =>
+                `🐲 일반용 ${dragonTotal(entry.student.dragons)}마리(${dragonColorKinds(entry.student.dragons)}/7색) · 🌈 무지개용 ${normalizeTicketCount(entry.student.rainbow_dragon_count)}마리`,
+            },
           )}
           {renderRanking('🏠 숙제 공부 문제 수 TOP3', '숙제 공부에서 푼 문제', homeworkProblemRanking, (value) => `${value}개`)}
 

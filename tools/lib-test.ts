@@ -1,6 +1,6 @@
 /** 순수 함수(날짜·집계·랭킹) 점검용 테스트 (개발용) */
 import { addDays, formatHMS, formatMinutes, formatMinutesCompact, kstDateString, monthRange, rangeDates, weekRange, weekdayOf, kstDayEndMs, kstMidnightMs, kstDayStartIso } from '../src/lib/time'
-import { buildStats, hasScopedLog, indexLogs, longestStreakAllTime, longestStreakInRange, rankByKind, rankEntries, rankValue, scopeLabel, scopeShortLabel, scopedDays, scopedLogMinutes, scopedLogProblems, scopedMinutes, scopedProblems, splitLog, splitPercents, studentsWithoutKind, sumSplits } from '../src/lib/stats'
+import { buildStats, hasScopedLog, indexLogs, longestStreakAllTime, longestStreakInRange, rankByKind, rankEntries, rankValue, scopeLabel, scopeShortLabel, scopedDates, scopedDays, scopedLogMinutes, scopedLogProblems, scopedMinutes, scopedProblems, splitLog, splitPercents, studentsWithoutKind, sumSplits } from '../src/lib/stats'
 import { editTotals, editValuesFromLog, normalizeEditValues } from '../src/lib/logEdit'
 import {
   academyNameOf,
@@ -391,6 +391,37 @@ eq('기간 내 최장 연속', longestStreakInRange(dates, '2026-11-15', '2026-1
 eq('기간 밖 제외', longestStreakInRange(dates, '2026-11-17', '2026-11-19'), 1)
 eq('역대 최장', longestStreakAllTime(dates), 3)
 eq('역대 최장(빈 값)', longestStreakAllTime([]), 0)
+
+/* 연속 학원 공부(평일만) / 연속 숙제 공부(모든 요일) — 2026-12-04 원장님 요청
+ * 2026-11-19 목 · 20 금 · 21 토 · 22 일 · 23 월 · 24 화 · 25 수 */
+const friMon = ['2026-11-20', '2026-11-23']
+eq('평일 연속: 금→월 이어짐', longestStreakInRange(friMon, '2026-11-20', '2026-11-23', { weekdaysOnly: true }), 2)
+eq('평일 연속: 모든 요일로 세면 끊김', longestStreakInRange(friMon, '2026-11-20', '2026-11-23'), 1)
+eq('평일 연속: 주말 기록은 세지도 끊지도 않음', longestStreakInRange(
+  ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23'],
+  '2026-11-20',
+  '2026-11-23',
+  { weekdaysOnly: true },
+), 2)
+eq('평일 연속: 주중이 빠지면 끊김', longestStreakInRange(['2026-11-23', '2026-11-25'], '2026-11-23', '2026-11-25', { weekdaysOnly: true }), 1)
+eq('평일 연속: 기간 밖 기록 제외', longestStreakInRange(['2026-11-19', '2026-11-20', '2026-11-23'], '2026-11-20', '2026-11-23', { weekdaysOnly: true }), 2)
+eq('역대 평일 연속: 금→월', longestStreakAllTime(friMon, { weekdaysOnly: true }), 2)
+eq('역대 평일 연속: 목·금·월', longestStreakAllTime(['2026-11-19', '2026-11-20', '2026-11-23'], { weekdaysOnly: true }), 3)
+eq('역대 평일 연속: 같은 날짜 모든 요일로는 목·금 2일에서 끊김', longestStreakAllTime(['2026-11-19', '2026-11-20', '2026-11-23']), 2)
+eq('역대 평일 연속: 주말만 있으면 0', longestStreakAllTime(['2026-11-21', '2026-11-22'], { weekdaysOnly: true }), 0)
+eq('역대 평일 연속: 주말을 건너뛰고 이어짐', longestStreakAllTime(['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23'], { weekdaysOnly: true }), 2)
+eq('역대 모든 요일 연속: 토·일 2일', longestStreakAllTime(['2026-11-21', '2026-11-22']), 2)
+const streakKindIndex = indexLogs([
+  { id: 's1', student_id: 'a', date: '2026-11-20', minutes: 60, problems: 10, academy_minutes: 60, academy_problems: 10, homework_minutes: 0, homework_problems: 0, updated_at: '' },
+  { id: 's2', student_id: 'a', date: '2026-11-21', minutes: 30, problems: 5, academy_minutes: 0, academy_problems: 0, homework_minutes: 30, homework_problems: 5, updated_at: '' },
+  { id: 's3', student_id: 'a', date: '2026-11-23', minutes: 40, problems: 8, academy_minutes: 40, academy_problems: 8, homework_minutes: 0, homework_problems: 0, updated_at: '' },
+])
+const streakByDate = streakKindIndex.get('a') ?? new Map<string, StudyLog>()
+eq('구분별 날짜: 학원', scopedDates(streakByDate, 'academy'), ['2026-11-20', '2026-11-23'])
+eq('구분별 날짜: 숙제', scopedDates(streakByDate, 'homework'), ['2026-11-21'])
+eq('구분별 날짜: 전체', scopedDates(streakByDate, 'all'), ['2026-11-20', '2026-11-21', '2026-11-23'])
+eq('연속 학원(평일): 금·토·월 → 2', longestStreakAllTime(scopedDates(streakByDate, 'academy'), { weekdaysOnly: true }), 2)
+eq('연속 숙제(모든 요일): 토 하루 → 1', longestStreakAllTime(scopedDates(streakByDate, 'homework')), 1)
 
 /* 집계 */
 const students: Student[] = [

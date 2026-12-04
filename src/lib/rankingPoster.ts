@@ -30,13 +30,15 @@ export interface PosterEntry {
   note?: string | null;
 }
 
-export type PosterTone = 'streak' | 'total' | 'academy' | 'homework' | 'dragon' | 'problems';
+export type PosterTone = 'streak' | 'total' | 'academy' | 'homework' | 'dragon' | 'problems' | 'note';
 
 export interface PosterSection {
   title: string;
   subtitle?: string;
   tone: PosterTone;
   entries: PosterEntry[];
+  /** TOP3 대신 글로 적는 칸(규칙 안내) — 있으면 `entries` 대신 이 줄들을 그린다. */
+  lines?: string[];
 }
 
 export interface PosterInput {
@@ -90,6 +92,7 @@ const TONES: Record<PosterTone, { strip: string; accent: string; title: string; 
   homework: { strip: '#FFF1F0', accent: '#E0453E', title: '#BE3A32', value: '#BE3A32' },
   dragon: { strip: '#FFF5E3', accent: '#E8890C', title: '#9A5704', value: '#9A5704' },
   problems: { strip: '#F1F5F9', accent: '#475569', title: '#334155', value: '#1F2937' },
+  note: { strip: '#F1F5F9', accent: '#64748B', title: '#334155', value: '#1F2937' },
 };
 
 /* ------------------------------------------------------------------ */
@@ -122,6 +125,28 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   let cut = text;
   while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
   return `${cut}…`;
+}
+
+/** 폭을 넘으면 줄을 나누는 도우미 — 글자 단위로 재서 넘치지 않게 한다 */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  for (const ch of text) {
+    if (ch === '\n') {
+      lines.push(current);
+      current = '';
+      continue;
+    }
+    const next = current + ch;
+    if (current && ctx.measureText(next).width > maxWidth) {
+      lines.push(current);
+      current = ch;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
 }
 
 function drawSpaced(
@@ -369,6 +394,25 @@ function drawSectionCard(
 
   const top = y + 43;
   const bottom = y + h - 10;
+
+  /* 안내 칸 — TOP3 대신 규칙을 글로 적는다(연속 일수 세는 법) */
+  if (section.lines && section.lines.length > 0) {
+    const area = bottom - top;
+    const lineHeight = 15;
+    setFont(ctx, 400, 11);
+    const wrapped: string[] = [];
+    for (const line of section.lines) wrapped.push(...wrapText(ctx, line, w - 32));
+    const maxLines = Math.max(1, Math.floor(area / lineHeight));
+    const shownLines = wrapped.slice(0, maxLines);
+    const startY = top + Math.max(0, (area - shownLines.length * lineHeight) / 2) + 10;
+    setFont(ctx, 400, 11);
+    ctx.fillStyle = '#475569';
+    shownLines.forEach((line, index) => {
+      ctx.fillText(line, x + 16, startY + index * lineHeight);
+    });
+    return;
+  }
+
   if (section.entries.length === 0) {
     setFont(ctx, 400, 11.5);
     ctx.fillStyle = '#B6C0CE';

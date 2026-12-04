@@ -1,6 +1,6 @@
 import { compareName, gradeRank } from './grades'
 import { dragonballPower } from './kintounBoard'
-import { addDays, diffDays, rangeDates } from './time'
+import { addDays, diffDays, isWeekend, rangeDates } from './time'
 import type { Student, StudyLog } from './types'
 
 export interface StudentStat {
@@ -110,14 +110,19 @@ export function hasScopedLog(log: StudyLog | null | undefined, scope: StatScope)
   return scopedLogMinutes(log, scope) > 0 || scopedLogProblems(log, scope) > 0
 }
 
+/** 그 구분으로 공부한 날짜만 (오름차순) — 연속 일수 계산에 넘긴다 */
+export function scopedDates(byDate: Map<string, StudyLog>, scope: StatScope): string[] {
+  const dates: string[] = []
+  for (const [date, log] of byDate) {
+    if (hasScopedLog(log, scope)) dates.push(date)
+  }
+  return dates.sort()
+}
+
 /** 학생 한 명이 그 구분으로 기록한 날 수 */
 export function scopedDays(stat: StudentStat, scope: StatScope): number {
   if (scope === 'all') return stat.submittedDays
-  let days = 0
-  for (const log of stat.byDate.values()) {
-    if (hasScopedLog(log, scope)) days += 1
-  }
-  return days
+  return scopedDates(stat.byDate, scope).length
 }
 
 export type LogIndex = Map<string, Map<string, StudyLog>> // student_id → date → log
@@ -200,8 +205,36 @@ export function groupByGrade(students: Student[]): { grade: string; students: St
   return [...groups.entries()].map(([grade, list]) => ({ grade, students: list }))
 }
 
+/**
+ * 연속 일수를 세는 방식.
+ * `weekdaysOnly` 면 토·일은 **세지도, 끊지도 않는다** — 금요일 다음 월요일이 그대로 이어지고,
+ * 주말에 남긴 기록은 연속 일수에 들어가지 않는다(2026-12-04 원장님 요청: 학원 공부는 평일만).
+ */
+export interface StreakOptions {
+  weekdaysOnly?: boolean
+}
+
+/** 그 날 다음 '세는 날' — 평일만 세면 금요일 다음은 월요일 */
+function nextCountedDay(date: string, weekdaysOnly: boolean): string {
+  let next = addDays(date, 1)
+  if (weekdaysOnly) {
+    let guard = 0
+    while (isWeekend(next) && guard < 7) {
+      next = addDays(next, 1)
+      guard += 1
+    }
+  }
+  return next
+}
+
 /** 기간 안에서 가장 길게 이어진 연속 공부 일수 */
-export function longestStreakInRange(dates: Iterable<string>, start: string, end: string): number {
+export function longestStreakInRange(
+  dates: Iterable<string>,
+  start: string,
+  end: string,
+  options: StreakOptions = {},
+): number {
+  const weekdaysOnly = Boolean(options.weekdaysOnly)
   const set = new Set<string>()
   for (const date of dates) {
     if (date >= start && date <= end) set.add(date)
@@ -213,6 +246,8 @@ export function longestStreakInRange(dates: Iterable<string>, start: string, end
   let run = 0
   for (let i = 0; i <= span; i += 1) {
     const date = addDays(min, i)
+    /* 주말은 건너뛴다 — 기록이 있어도 세지 않고, 없어도 끊지 않는다 */
+    if (weekdaysOnly && isWeekend(date)) continue
     if (set.has(date)) {
       run += 1
       best = Math.max(best, run)
@@ -224,13 +259,16 @@ export function longestStreakInRange(dates: Iterable<string>, start: string, end
 }
 
 /** 전체 기간에서 가장 길게 이어진 연속 공부 일수 (역대 최장) */
-export function longestStreakAllTime(dates: Iterable<string>): number {
-  const sorted = [...new Set(dates)].sort()
+export function longestStreakAllTime(dates: Iterable<string>, options: StreakOptions = {}): number {
+  const weekdaysOnly = Boolean(options.weekdaysOnly)
+  const sorted = [...new Set(dates)]
+    .filter((date) => !weekdaysOnly || !isWeekend(date))
+    .sort()
   if (sorted.length === 0) return 0
   let best = 1
   let run = 1
   for (let i = 1; i < sorted.length; i += 1) {
-    if (diffDays(sorted[i - 1], sorted[i]) === 1) run += 1
+    if (nextCountedDay(sorted[i - 1], weekdaysOnly) === sorted[i]) run += 1
     else run = 1
     best = Math.max(best, run)
   }
