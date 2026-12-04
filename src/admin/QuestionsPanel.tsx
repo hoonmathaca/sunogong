@@ -35,6 +35,7 @@ import {
   roomBadgeText,
 } from '../lib/questionRoom'
 import type { StudyQuestion } from '../lib/types'
+import { DragonballAskRow, DragonballPillButton, DragonballSendBar, useDragonballSend } from './DragonballSend'
 import { PushNotifyPanel } from './PushNotifyPanel'
 import { AdminSection, EmptyBlock, ErrorBlock, LoadingBlock } from './ui'
 
@@ -86,6 +87,8 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const [cleanupBusy, setCleanupBusy] = useState(false)
   const [autoCleanup, setAutoCleanup] = useState(readAutoCleanup)
   const [toast, setToast] = useState<string | null>(null)
+  /* 카드·답변 창에서 그 질문을 쓴 학생에게 바로 드래곤볼 쏘기 (2026-12-04) */
+  const ball = useDragonballSend('질문함')
   const previewUrlRef = useRef<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   /* 답변 글 — 한글 조합 중 화면이 다시 그려져도 조합 글자가 지워지지 않게 uncontrolled 로 둔다 */
@@ -151,6 +154,12 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const showToast = (message: string) => {
     setToast(message)
     window.setTimeout(() => setToast((current) => (current === message ? null : current)), 5000)
+  }
+
+  /** 질문을 쓴 학생에게 바로 쏘기 — 답변 창 안에서도 같은 곳으로 보낸다 */
+  const sendBall = async (question: StudyQuestion) => {
+    const result = await ball.send(question.student_id, questionStudent(question).name)
+    if (result) showToast(result.message)
   }
 
   const openEditor = (question: StudyQuestion) => {
@@ -394,6 +403,15 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
           })}
         </div>
 
+        <div className="mt-2">
+          <DragonballSendBar
+            amount={ball.amount}
+            onAmountChange={ball.setAmount}
+            disabled={ball.sending}
+            hint="카드의 «🐉 쏘기»나 답변 창 안의 버튼을 누르면 질문을 쓴 학생에게 바로 쏘아요"
+          />
+        </div>
+
         {error ? (
           <div className="mt-3">
             <ErrorBlock message={error} onRetry={() => void load()} />
@@ -536,6 +554,13 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   ) : null}
 
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 px-3.5 pb-3">
+                    <DragonballPillButton
+                      amount={ball.amount}
+                      studentName={student.name}
+                      sending={ball.sendingId === question.student_id}
+                      disabled={ball.sending}
+                      onSend={() => void sendBall(question)}
+                    />
                     <button
                       type="button"
                       onClick={() => openEditor(question)}
@@ -624,6 +649,15 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                 </p>
               </div>
             </div>
+
+            <DragonballAskRow
+              amount={ball.amount}
+              onAmountChange={ball.setAmount}
+              studentName={questionStudent(editor.question).name}
+              sending={ball.sendingId === editor.question.student_id}
+              disabled={ball.sending}
+              onSend={() => void sendBall(editor.question)}
+            />
 
             <label className="block">
               <span className="text-[12px] font-bold text-navy/60">답변 글</span>
@@ -828,7 +862,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
       ) : null}
 
       {toast ? (
-        <div className="fixed inset-x-3 bottom-4 z-50 mx-auto flex max-w-lg items-center gap-2 rounded-2xl bg-navy px-4 py-3 text-[12px] font-semibold text-white shadow-lg">
+        <div className="fixed inset-x-3 bottom-4 z-[70] mx-auto flex max-w-lg items-center gap-2 rounded-2xl bg-navy px-4 py-3 text-[12px] font-semibold text-white shadow-lg">
           <span className="flex-1 break-words">{toast}</span>
           <button type="button" className="shrink-0 underline" onClick={() => setToast(null)}>
             닫기

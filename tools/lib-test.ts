@@ -333,7 +333,9 @@ import {
 import {
   bulkConfirmText,
   bulkSentText,
+  grantedStars,
   individualSentText,
+  panelSentText,
   sendNote,
   uniqueIds,
 } from '../src/lib/dragonballSend'
@@ -1896,6 +1898,24 @@ eq('쏘기: 개별 결과에 성구가 없으면', individualSentText(1, []), '�
 eq('쏘기: 이력 메모 — 일괄', sendNote('academy', '2026-11-25'), '학원공부 일괄 (11/25)')
 eq('쏘기: 이력 메모 — 오늘 일괄', sendNote('homework', null), '숙제공부 일괄')
 eq('쏘기: 이력 메모 — 개별', sendNote('homework', '2026-11-26', true), '숙제공부 개별 (11/26)')
+
+/* 숙제관리·질문함 카드에서 바로 쏘기 (2026-12-04) */
+eq('바로 쏘기: 결과 문구(성구까지)', panelSentText('이지빈', 2, [3, 5]), '이지빈에게 드래곤볼 2개를 쐈어요 (3성구 · 5성구)')
+eq('바로 쏘기: 결과 문구(성구 없음)', panelSentText('이지빈', 1, []), '이지빈에게 드래곤볼 1개를 쐈어요')
+eq('바로 쏘기: 성구가 없으면 괄호도 없다', panelSentText('이지빈', 3, null), '이지빈에게 드래곤볼 3개를 쐈어요')
+eq('바로 쏘기: 이름이 비면 학생', panelSentText('  ', 1, [7]), '학생에게 드래곤볼 1개를 쐈어요 (7성구)')
+eq('바로 쏘기: 개수는 1~99로 맞춘다', [panelSentText('지빈', 0, []), panelSentText('지빈', 120, [])], [
+  '지빈에게 드래곤볼 1개를 쐈어요',
+  '지빈에게 드래곤볼 99개를 쐈어요',
+])
+eq(
+  '바로 쏘기: 성구는 그 학생 몫(awards)을 먼저',
+  grantedStars({ stars: [1], awards: [{ student_id: 'b', stars: [4, 7], total: 2, dragonballs: {} }] }, 'b'),
+  [4, 7],
+)
+eq('바로 쏘기: awards 에 없으면 마지막 stars', grantedStars({ stars: [2, 2] }, 'zz'), [2, 2])
+eq('바로 쏘기: 성구 값이 이상하면 버린다', grantedStars({ stars: [0, 3, 9, 2.7] }, null), [3, 2])
+eq('바로 쏘기: 성구가 아예 없으면 빈 배열', grantedStars({}, 'a'), [])
 
 /* 학생 「공부 기록」 달력 — 등·하원·자동 마감·공부 기록 없음 (2026-11-28) */
 const dayRec = (over: Partial<import('../src/lib/types').StudentDayRecord>) => ({

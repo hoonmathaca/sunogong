@@ -6,7 +6,7 @@
  * 화면과 분리해 두어 단위 테스트로 문구를 확인한다.
  */
 import { grantDragonballs, type GrantResult } from './kintoun'
-import { starListText } from './kintounBoard'
+import { normalizeGrantAmount, starListText } from './kintounBoard'
 import type { ApiResult } from './api'
 import type { SessionKind } from './kinds'
 import { formatDateShort } from './time'
@@ -51,6 +51,47 @@ export interface SendDragonballsOptions {
   date?: string | null
   /** 한 명에게 보낼 때 그 학생 이름 (메모에 남긴다) */
   individualName?: string | null
+}
+
+/* ------------------------------------------------------------------ */
+/* 숙제관리·질문함 — 카드에서 그 학생에게 바로 쏘기 (2026-12-04)        */
+/* ------------------------------------------------------------------ */
+
+/** 바로 쏘기를 부른 화면 — 지급 이력(dragonball_grants.note)에 그대로 남긴다 */
+export type PanelSendNote = '숙제관리' | '질문함'
+
+/** 그 학생이 이번에 받은 성구 — awards 에서 먼저 찾고, 없으면 마지막 지급분(stars) */
+export function grantedStars(
+  result: Pick<GrantResult, 'stars' | 'awards'>,
+  studentId?: string | null,
+): number[] {
+  const award = studentId
+    ? (result.awards ?? []).find((item) => item.student_id === studentId)
+    : (result.awards ?? [])[0]
+  const stars = award?.stars ?? result.stars ?? []
+  return stars.map((star) => Math.floor(Number(star))).filter((star) => star >= 1 && star <= 7)
+}
+
+/** 바로 쏘기 결과 — '○○에게 드래곤볼 2개를 쐈어요 (3성구 · 5성구)' */
+export function panelSentText(
+  name: string,
+  amount: number,
+  stars?: readonly number[] | null,
+): string {
+  const who = name.trim() || '학생'
+  const got = starListText(stars)
+  const head = `${who}에게 드래곤볼 ${normalizeGrantAmount(amount)}개를 쐈어요`
+  return got ? `${head} (${got})` : head
+}
+
+/** 숙제관리·질문함 카드에서 한 학생에게 바로 쏘기 (개수는 1~99로 맞춘다) */
+export function sendStudentDragonballs(
+  studentId: string,
+  amount: number,
+  note: PanelSendNote,
+): Promise<ApiResult<GrantResult>> {
+  if (!studentId) return Promise.resolve({ ok: false, error: '드래곤볼을 받을 학생이 없어요.' })
+  return grantDragonballs([studentId], normalizeGrantAmount(amount), 'single', note)
 }
 
 /** 드래곤볼 지급 — 모드(all/single)와 메모를 여기서 정한다 */

@@ -41,6 +41,13 @@ import { PhotoPager } from '../src/components/PhotoPager'
 import { InAppCamera } from '../src/components/InAppCamera'
 import { HomeworkPanel } from '../src/admin/HomeworkPanel'
 import { PraiseEditor } from '../src/admin/PraiseEditor'
+import {
+  DragonballAmountControl,
+  DragonballAskRow,
+  DragonballCardSendButton,
+  DragonballPillButton,
+  DragonballSendBar,
+} from '../src/admin/DragonballSend'
 import { HomeworkSubmissionRow } from '../src/student/HomeworkSubmissionRow'
 import { DesktopBlockScreen } from '../src/components/DesktopBlockScreen'
 import type { FinishResult, HomeworkSubmission, Student, StudySession, StudentDayRecord } from '../src/lib/types'
@@ -695,6 +702,46 @@ const cases: [string, () => JSX.Element][] = [
     ),
   ],
   ['QuestionsPanel(관리자 질문함)', () => <QuestionsPanel />],
+  [
+    'DragonballSendBar(숙제관리)',
+    () => (
+      <DragonballSendBar
+        amount={3}
+        onAmountChange={() => {}}
+        hint="카드 오른쪽 «🐉 쏘기»를 누르면 그 학생에게 바로 쏘아요 · 1개마다 1~7성구가 랜덤으로 나와요"
+      />
+    ),
+  ],
+  [
+    'DragonballSendBar(질문함)',
+    () => (
+      <DragonballSendBar
+        amount={1}
+        onAmountChange={() => {}}
+        hint="카드의 «🐉 쏘기»나 답변 창 안의 버튼을 누르면 질문을 쓴 학생에게 바로 쏘아요"
+      />
+    ),
+  ],
+  [
+    'DragonballCardSendButton(숙제 카드)',
+    () => <DragonballCardSendButton amount={2} studentName="이지빈" onSend={() => {}} />,
+  ],
+  [
+    'DragonballCardSendButton(쏘는 중)',
+    () => <DragonballCardSendButton amount={2} studentName="이지빈" sending onSend={() => {}} />,
+  ],
+  [
+    'DragonballPillButton(질문 카드)',
+    () => <DragonballPillButton amount={3} studentName="이지빈" onSend={() => {}} />,
+  ],
+  [
+    'DragonballAskRow(답변 창)',
+    () => <DragonballAskRow amount={1} onAmountChange={() => {}} studentName="이지빈" onSend={() => {}} />,
+  ],
+  [
+    'DragonballAmountControl(99)',
+    () => <DragonballAmountControl amount={99} onChange={() => {}} />,
+  ],
   ['PushNotifyPanel(새 질문 알림)', () => <PushNotifyPanel />],
   ['ResultScreen', () => <ResultScreen student={student} result={result} reason="manual" onHome={() => {}} onAgain={() => {}} />],
   [
@@ -859,6 +906,8 @@ const questionChecks: [string, boolean][] = [
   ['알림: 관리자 질문함에 알림 설정', questionsPanelHtml.includes('새 질문 알림')],
   ['알림: 알림 켜기 버튼', (rendered['PushNotifyPanel(새 질문 알림)'] ?? '').includes('알림 켜기')],
   ['알림: 테스트 알림 버튼', (rendered['PushNotifyPanel(새 질문 알림)'] ?? '').includes('테스트 알림 보내기')],
+  ['알림: 질문함에 바로 쏘기 노란 줄', questionsPanelHtml.includes('드래곤볼 쏘기') && questionsPanelHtml.includes('답변 창 안의 버튼')],
+  ['알림: 질문함 쏘기 줄에 개수 조절', questionsPanelHtml.includes('1인당') && questionsPanelHtml.includes('쏠 드래곤볼 개수')],
   ['조사: "선오공이에게" 표기 없음', ![homeHtml, homeworkHtml, academyHtml, questionHtml, askHtml, questionsPanelHtml, adminHtml].join('').includes('선오공이에게')],
 ]
 for (const [name, ok] of checks) {
@@ -866,6 +915,53 @@ for (const [name, ok] of checks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }
 for (const [name, ok] of questionChecks) {
+  if (!ok) failed += 1
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
+}
+
+/* 숙제관리·질문함 카드에서 바로 쏘기 (2026-12-04, 훈출 화면 맞춤) */
+const ballBarHomeworkHtml = rendered['DragonballSendBar(숙제관리)'] ?? ''
+const ballBarQuestionHtml = rendered['DragonballSendBar(질문함)'] ?? ''
+const ballCardHtml = rendered['DragonballCardSendButton(숙제 카드)'] ?? ''
+const ballCardSendingHtml = rendered['DragonballCardSendButton(쏘는 중)'] ?? ''
+const ballPillHtml = rendered['DragonballPillButton(질문 카드)'] ?? ''
+const ballAskHtml = rendered['DragonballAskRow(답변 창)'] ?? ''
+const ballAmountHtml = rendered['DragonballAmountControl(99)'] ?? ''
+const ballChecks: [string, boolean][] = [
+  ['쏘기: 숙제관리 노란 줄 제목', ballBarHomeworkHtml.includes('드래곤볼 쏘기') && ballBarHomeworkHtml.includes('1인당')],
+  [
+    '쏘기: 숙제관리 노란 줄 안내',
+    ballBarHomeworkHtml.includes('카드 오른쪽') && ballBarHomeworkHtml.includes('1~7성구가 랜덤으로 나와요'),
+  ],
+  [
+    '쏘기: 질문함 노란 줄 안내(답변 창 안 버튼)',
+    ballBarQuestionHtml.includes('답변 창 안의 버튼') && ballBarQuestionHtml.includes('질문을 쓴 학생에게 바로 쏘아요'),
+  ],
+  [
+    '쏘기: 개수 조절(− 입력 +)',
+    ballAmountHtml.includes('1개 줄이기') && ballAmountHtml.includes('1개 늘리기') && ballAmountHtml.includes('value="99"'),
+  ],
+  [
+    '쏘기: 숙제 카드 버튼은 세로(아이콘 + N개 쏘기)',
+    ballCardHtml.includes('2개 쏘기') && ballCardHtml.includes('data-dragonball-send="card"') && ballCardHtml.includes('이지빈에게 드래곤볼 2개 쏘기'),
+  ],
+  ['쏘기: 숙제 카드 버튼은 요청 중 잠김', ballCardSendingHtml.includes('disabled') && ballCardSendingHtml.includes('쏘는 중')],
+  [
+    '쏘기: 질문 카드 알약 버튼',
+    ballPillHtml.includes('드래곤볼 3개 쏘기') && ballPillHtml.includes('data-dragonball-send="pill"'),
+  ],
+  [
+    '쏘기: 답변 창 안 줄(이 학생에게·개수·쏘기)',
+    ballAskHtml.includes('이 학생에게 드래곤볼') &&
+      ballAskHtml.includes('개수') &&
+      ballAskHtml.includes('data-dragonball-send="ask"') &&
+      ballAskHtml.includes('이지빈에게 드래곤볼 1개 쏘기') &&
+      ballAskHtml.includes('F08C00'),
+  ],
+  ['쏘기: 숙제관리 화면에 노란 줄', (rendered['HomeworkPanel(관리자 숙제관리)'] ?? '').includes('data-dragonball-bar="true"')],
+  ['쏘기: 질문함 화면에 노란 줄', questionsPanelHtml.includes('data-dragonball-bar="true"')],
+]
+for (const [name, ok] of ballChecks) {
   if (!ok) failed += 1
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }

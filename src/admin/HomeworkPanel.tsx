@@ -32,6 +32,7 @@ import {
 } from '../lib/homeworkBoard'
 import type { HomeworkFilter } from '../lib/homeworkBoard'
 import type { HomeworkSubmission } from '../lib/types'
+import { DragonballCardSendButton, DragonballSendBar, useDragonballSend } from './DragonballSend'
 import { PraiseEditor } from './PraiseEditor'
 import { AdminSection, EmptyBlock, ErrorBlock, LoadingBlock } from './ui'
 
@@ -66,6 +67,8 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [photoOpen, setPhotoOpen] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  /* 카드에서 그 학생에게 바로 드래곤볼 쏘기 (2026-12-04) */
+  const ball = useDragonballSend('숙제관리')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -88,6 +91,11 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
   const showToast = (message: string) => {
     setToast(message)
     window.setTimeout(() => setToast((current) => (current === message ? null : current)), 6000)
+  }
+
+  const sendBall = async (submission: HomeworkSubmission) => {
+    const result = await ball.send(submission.student_id, submissionStudent(submission).name)
+    if (result) showToast(result.message)
   }
 
   const pendingTotal = useMemo(() => countPending(submissions), [submissions])
@@ -237,6 +245,15 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
           </div>
         ) : null}
 
+        <div className="mt-2">
+          <DragonballSendBar
+            amount={ball.amount}
+            onAmountChange={ball.setAmount}
+            disabled={ball.sending}
+            hint="카드 오른쪽 «🐉 쏘기»를 누르면 그 학생에게 바로 쏘아요 · 1개마다 1~7성구가 랜덤으로 나와요"
+          />
+        </div>
+
         <div className="mt-3">
           {loading ? (
             <LoadingBlock label="숙제 제출을 불러오는 중…" />
@@ -265,11 +282,11 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
                       ? 'bg-[#FDECEC] text-[#B32B2B]'
                       : 'bg-[#FFF6DA] text-[#7A5B00]'
                 return (
-                  <li key={submission.id}>
+                  <li key={submission.id} className="flex items-stretch gap-1.5">
                     <button
                       type="button"
                       onClick={() => openReview(submission)}
-                      className="flex w-full items-center gap-2 rounded-2xl border border-blue-line bg-white px-3 py-2.5 text-left transition active:scale-[0.995] hover:bg-blue-soft/40"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-blue-line bg-white px-3 py-2.5 text-left transition active:scale-[0.995] hover:bg-blue-soft/40"
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF1F0] text-[15px]" aria-hidden="true">
                         🏠
@@ -300,6 +317,13 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
                         ›
                       </span>
                     </button>
+                    <DragonballCardSendButton
+                      amount={ball.amount}
+                      studentName={student.name}
+                      sending={ball.sendingId === submission.student_id}
+                      disabled={ball.sending}
+                      onSend={() => void sendBall(submission)}
+                    />
                   </li>
                 )
               })}
@@ -308,7 +332,7 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
         </div>
 
           <p className="mt-2.5 text-[10.5px] leading-snug text-navy/40">
-            승인·반려는 숙제 기록에만 반영되고 드래곤볼 지급과는 별개예요 · 사진은 긴 변 1200px로 줄여 올라갑니다(장당 100~150KB)
+            승인·반려는 숙제 기록에만 반영돼요 · 드래곤볼은 카드 오른쪽 🐉 버튼으로 따로 쏘아요 · 사진은 긴 변 1200px로 줄여 올라갑니다(장당 100~150KB)
           </p>
       </AdminSection>
 
