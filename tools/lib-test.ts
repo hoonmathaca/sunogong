@@ -340,6 +340,7 @@ import {
   uniqueIds,
 } from '../src/lib/dragonballSend'
 import { createScrollLock } from '../src/lib/bodyScrollLock'
+import { isHeicFile, isHeicName } from '../src/lib/heic'
 
 let failed = 0
 function eq(name: string, actual: unknown, expected: unknown) {
@@ -2215,6 +2216,21 @@ eq('기간: 학기 목록에 아직 오지 않은 학기는 없다', semesterCho
 eq('기간: 연도 목록은 올해부터 첫 기록 연도까지', yearChoices('2024-05-01', '2026-12-02'), [2026, 2025, 2024])
 eq('기간: 기록이 없으면 올해만', yearChoices(null, '2026-12-02'), [2026])
 eq('기간: 학기 선택 값', [semesterKey(2026, 2), parseSemesterKey('2026-1'), parseSemesterKey('abc')], ['2026-2', { year: 2026, semester: 1 }, null])
+
+/* 아이폰 사진(.heic/.heif) 판별 — 올릴 때 JPEG 로 바꾸고, 볼 때도 바꿔 보여 준다 (2026-12-06) */
+eq('HEIC: 파일 이름 .heic', isHeicName('IMG_0001.heic'), true)
+eq('HEIC: 대문자 .HEIC', isHeicName('IMG_0001.HEIC'), true)
+eq('HEIC: .heif', isHeicName('photo.heif'), true)
+eq('HEIC: JPG 는 아니다', isHeicName('photo.jpg'), false)
+eq('HEIC: 이름에 heic 만 있는 경우는 아니다', isHeicName('heic-photo.jpg'), false)
+eq('HEIC: 물음표 뒤 서명 토큰은 무시', isHeicName('https://x.supabase.co/storage/v1/object/sign/homework-photos/a/b.heic?token=abc'), true)
+eq('HEIC: 빈 값', isHeicName(null), false)
+eq('HEIC: 파일 MIME image/heic', isHeicFile({ type: 'image/heic', name: 'x' }), true)
+eq('HEIC: MIME 이 비어도 확장자로', isHeicFile({ type: '', name: 'IMG_0001.HEIC' }), true)
+eq('HEIC: image/heif', isHeicFile({ type: 'image/heif', name: 'x' }), true)
+eq('HEIC: 연속 사진(image/heic-sequence)', isHeicFile({ type: 'image/heic-sequence', name: 'x' }), true)
+eq('HEIC: JPG 파일은 아니다', isHeicFile({ type: 'image/jpeg', name: 'photo.jpg' }), false)
+eq('HEIC: 파일 없음', isHeicFile(null), false)
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useImeField } from '../components/ImeField'
 import { ImageViewer } from '../components/ImageViewer'
+import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import { Modal } from '../components/Modal'
 import * as questionsApi from '../lib/questions'
@@ -485,11 +486,16 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                       aria-label="질문 사진 크게 보기"
                     >
                       {photoUrl ? (
-                        <img
+                        <PhotoImage
                           src={photoUrl}
                           alt={`${student.name} 문제 사진`}
                           loading="lazy"
                           className="max-h-[220px] w-full rounded-xl bg-blue-soft object-contain"
+                          fallback={
+                            <span className="flex h-28 w-full items-center justify-center rounded-xl bg-blue-soft text-[11px] font-semibold text-navy/30">
+                              사진 불러오는 중…
+                            </span>
+                          }
                         />
                       ) : (
                         <span className="flex h-28 w-full items-center justify-center rounded-xl bg-blue-soft text-[11px] font-semibold text-navy/30">
@@ -536,11 +542,16 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                               }
                               className="mt-2 block w-full"
                             >
-                              <img
+                              <PhotoImage
                                 src={answerMediaUrl}
                                 alt="풀이 사진"
                                 loading="lazy"
                                 className="max-h-[240px] w-full rounded-lg bg-white object-contain"
+                                fallback={
+                                  <span className="flex h-28 w-full items-center justify-center rounded-lg bg-white text-[11px] font-semibold text-navy/35">
+                                    사진 불러오는 중…
+                                  </span>
+                                }
                               />
                             </button>
                           )
@@ -633,10 +644,11 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   }
                   className="shrink-0"
                 >
-                  <img
+                  <PhotoImage
                     src={urls[editor.question.image_path]}
                     alt="질문 문제 사진"
                     className="h-20 w-20 rounded-xl bg-white object-cover"
+                    fallback={<span className="block h-20 w-20 rounded-xl bg-white" />}
                   />
                 </button>
               ) : (
@@ -703,7 +715,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   {editorMediaKind === 'video' ? (
                     <video src={editorMediaUrl} controls playsInline className="max-h-[240px] w-full rounded-lg bg-black" />
                   ) : (
-                    <img src={editorMediaUrl} alt="답변에 붙일 사진" className="max-h-[220px] w-full rounded-lg object-contain" />
+                    <PhotoImage src={editorMediaUrl} alt="답변에 붙일 사진" className="max-h-[220px] w-full rounded-lg object-contain" />
                   )}
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <span className="text-[10.5px] font-semibold text-navy/45">

@@ -7,6 +7,7 @@
  * 로 **디코딩 단계에서 바로 줄인다**(하드웨어 다운스케일 — 메모리가 1/10 수준).
  * 줄인 비트맵·캔버스는 쓰자마자 닫고(close / width=0) 미리보기 주소도 돌려준다.
  */
+import { heicToJpeg, isHeicFile } from './heic'
 import { fitInside } from './questionBoard'
 
 export interface PrepareImageOptions {
@@ -50,7 +51,7 @@ interface BitmapOptions {
   imageOrientation?: 'from-image' | 'flipY' | 'none'
 }
 
-async function decodeBitmap(file: File, options?: BitmapOptions) {
+async function decodeBitmap(file: Blob, options?: BitmapOptions) {
   return (await createImageBitmap(file, options as ImageBitmapOptions)) as ImageBitmap
 }
 
@@ -58,7 +59,7 @@ async function decodeBitmap(file: File, options?: BitmapOptions) {
  * 사진 파일을 메모리에 올린다 (가능하면 디코딩하며 줄여서).
  * 큰 파일은 가로 기준으로 먼저 줄이고, 아주 세로로 긴 사진이면 세로 기준으로 다시 줄인다.
  */
-async function loadImage(file: File, maxSize: number): Promise<LoadedImage> {
+async function loadImage(file: Blob, maxSize: number): Promise<LoadedImage> {
   if (typeof createImageBitmap === 'function') {
     try {
       const big = file.size > SMALL_FILE_BYTES
@@ -126,7 +127,8 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
 /**
  * 질문·숙제 사진 준비 — 긴 쪽을 maxSize 로 줄이고 JPEG 로 다시 저장한다.
  * (사진에 들어 있는 위치 정보 같은 촬영 정보도 함께 사라진다)
- * 브라우저가 사진을 읽지 못하면 원본을 그대로 돌려준다.
+ * 브라우저가 사진을 읽지 못하면(아이폰 HEIC 등) heic2any 로 JPEG 로 바꿔 다시 시도하고,
+ * 그래도 안 되면 원본을 그대로 돌려준다.
  * 한 번에 한 장씩 부르세요(여러 장을 Promise.all 로 동시에 열면 메모리가 두 배가 된다).
  */
 export async function prepareQuestionImage(
@@ -145,13 +147,27 @@ export async function prepareQuestionImage(
 
   if (typeof document === 'undefined' || typeof URL === 'undefined') return asIs()
 
+  let source: Blob = file
   let loaded: LoadedImage
   try {
-    loaded = await loadImage(file, maxSize)
+    loaded = await loadImage(source, maxSize)
   } catch {
-    // 읽지 못하는 형식(예: 아이폰 HEIC 를 브라우저가 못 여는 경우)은 원본으로 올린다
-    return asIs()
+    // 브라우저가 못 여는 형식(아이폰 HEIC/HEIF) → JPEG 로 바꿔 한 번 더
+    if (!isHeicFile(file)) return asIs()
+    try {
+      source = await heicToJpeg(file)
+      loaded = await loadImage(source, maxSize)
+    } catch {
+      // 바꾸지도 못하면 원본으로 올린다 (화면에서는 볼 때 JPEG 로 바꿔 보여 준다)
+      return asIs()
+    }
   }
+
+  /** 캔버스로 다시 저장하지 못했을 때 — HEIC 를 바꿔 둔 사진이면 그 JPEG 을 쓴다 */
+  const fallback = (): PreparedImage =>
+    source === file
+      ? asIs()
+      : { blob: source, type: 'image/jpeg', width: loaded.width, height: loaded.height, compressed: true }
 
   let canvas: HTMLCanvasElement | null = null
   try {
@@ -160,19 +176,19 @@ export async function prepareQuestionImage(
     canvas.width = size.width
     canvas.height = size.height
     const context = canvas.getContext('2d')
-    if (!context) return asIs()
+    if (!context) return fallback()
     context.drawImage(loaded.image, 0, 0, size.width, size.height)
     const blob = await canvasToBlob(canvas, 'image/jpeg', quality)
-    if (!blob) return asIs()
+    if (!blob) return fallback()
 
     // 이미 작은 JPEG 이고 다시 저장한 것이 더 크면 원본을 쓴다
     const alreadySmall = loaded.width <= maxSize && loaded.height <= maxSize
-    if (alreadySmall && file.type === 'image/jpeg' && blob.size >= file.size) {
-      return { ...asIs(), width: loaded.width, height: loaded.height }
+    if (alreadySmall && source.type === 'image/jpeg' && blob.size >= source.size) {
+      return { blob: source, type: 'image/jpeg', width: loaded.width, height: loaded.height, compressed: source !== file }
     }
     return { blob, type: 'image/jpeg', width: size.width, height: size.height, compressed: true }
   } catch {
-    return asIs()
+    return fallback()
   } finally {
     // 메모리 바로 풀기 — 캔버스 픽셀과 디코딩한 비트맵을 붙잡고 있지 않는다
     if (canvas) {

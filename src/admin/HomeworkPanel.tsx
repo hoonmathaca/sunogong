@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useImeField } from '../components/ImeField'
 import { Modal } from '../components/Modal'
 import { PhotoPager } from '../components/PhotoPager'
+import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import * as homeworkApi from '../lib/homework'
 import {
@@ -437,7 +438,16 @@ export function HomeworkPanel({ onPendingChange }: HomeworkPanelProps): JSX.Elem
                       className="relative aspect-square overflow-hidden rounded-xl bg-blue-soft"
                     >
                       {urls[path] ? (
-                        <img src={urls[path]} alt={`숙제 사진 ${index + 1}`} className="h-full w-full object-cover" />
+                        <PhotoImage
+                          src={urls[path]}
+                          alt={`숙제 사진 ${index + 1}`}
+                          className="h-full w-full object-cover"
+                          fallback={
+                            <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-navy/40">
+                              사진 불러오는 중
+                            </span>
+                          }
+                        />
                       ) : (
                         <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold text-navy/40">
                           사진 불러오는 중

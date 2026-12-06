@@ -6,6 +6,7 @@
  * · 표나 버킷이 아직 없으면(마이그레이션 전) 화면이 죽지 않고 안내 문구만 보여 준다.
  */
 import { friendlyError, NOT_CONFIGURED_MESSAGE, type ApiResult } from './api'
+import { heicToJpeg, isHeicFile } from './heic'
 import { prepareQuestionImage } from './imageCompress'
 import {
   ANSWER_MEDIA_MAX_BYTES,
@@ -324,11 +325,23 @@ export async function answerQuestion(
   if (input.mediaFile) {
     const invalid = validateAnswerMedia(input.mediaFile)
     if (invalid) return fail(invalid)
-    const extension = mediaExtension(input.mediaFile)
+    /* 아이폰 사진(.heic)은 JPEG 으로 바꿔 올린다 — 안드로이드·크롬에서 보이게 */
+    let uploadBlob: Blob = input.mediaFile
+    let extension = mediaExtension(input.mediaFile)
+    let contentType = input.mediaFile.type || undefined
+    if (isHeicFile(input.mediaFile)) {
+      try {
+        uploadBlob = await heicToJpeg(input.mediaFile)
+        extension = 'jpg'
+        contentType = 'image/jpeg'
+      } catch {
+        /* 바꾸지 못하면 원본대로 올린다 (볼 때 JPEG 으로 바꿔 보여 준다) */
+      }
+    }
     const path = answerMediaPath(questionId, extension)
     try {
-      const { error: uploadError } = await supabase.storage.from(QUESTION_BUCKET).upload(path, input.mediaFile, {
-        contentType: input.mediaFile.type || undefined,
+      const { error: uploadError } = await supabase.storage.from(QUESTION_BUCKET).upload(path, uploadBlob, {
+        contentType,
         cacheControl: '3600',
         upsert: false,
       })

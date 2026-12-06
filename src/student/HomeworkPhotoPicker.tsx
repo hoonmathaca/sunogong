@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PhotoCaptureButton } from '../components/PhotoCaptureButton'
+import { PhotoImage } from '../components/PhotoImage'
 import { PhotoInputButton } from '../components/PhotoInputButton'
 import { HOMEWORK_PHOTO_MAX, HOMEWORK_PHOTO_MAX_SIZE, canAddPhotos } from '../lib/homeworkBoard'
 import type { HomeworkPhotoItem } from '../lib/homeworkPhotos'
@@ -132,7 +133,7 @@ export function HomeworkPhotoPicker({
               className="relative aspect-square overflow-hidden rounded-xl bg-blue-soft"
             >
               {photo.preview ? (
-                <img
+                <PhotoImage
                   src={photo.preview}
                   alt={`숙제 사진 ${index + 1}`}
                   className={`h-full w-full object-cover ${photo.state === 'error' ? 'opacity-40' : ''}`}

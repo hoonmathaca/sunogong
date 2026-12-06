@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { bodyScrollLock } from '../lib/bodyScrollLock'
+import { usePhotoSrc } from './PhotoImage'
 
 interface ImageViewerProps {
   src: string | null
@@ -12,6 +13,10 @@ export function ImageViewer({ src, alt = '사진', onClose }: ImageViewerProps):
   /* onClose 는 그릴 때마다 새 함수 — 의존성에 넣으면 잠금이 어긋난다 (ref 로 최신 값만 본다) */
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+
+  /* .heic/.heif 는 바꾼 주소로 — 사진이 바뀌어도 같은 자리에서 훅을 건다 */
+  const photo = usePhotoSrc(src)
+  const displaySrc = photo.converting ? null : photo.src
 
   useEffect(() => {
     if (!src || typeof document === 'undefined') return undefined
@@ -36,12 +41,18 @@ export function ImageViewer({ src, alt = '사진', onClose }: ImageViewerProps):
       aria-label={alt}
       onClick={onClose}
     >
-      <img
-        src={src}
-        alt={alt}
-        className="max-h-full max-w-full rounded-2xl object-contain"
-        onClick={(event) => event.stopPropagation()}
-      />
+      {displaySrc ? (
+        <img
+          src={displaySrc}
+          alt={alt}
+          className="max-h-full max-w-full rounded-2xl object-contain"
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : (
+        <p className="text-[13px] font-semibold text-white/70">
+          {photo.converting ? '사진을 여는 중…' : '사진을 불러오는 중…'}
+        </p>
+      )}
       <button
         type="button"
         onClick={onClose}

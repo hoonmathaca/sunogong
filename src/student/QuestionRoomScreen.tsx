@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BrandFooter, Mascot } from '../components/Brand'
 import { ImageViewer } from '../components/ImageViewer'
+import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import * as questionsApi from '../lib/questions'
 import {
@@ -278,11 +279,16 @@ export function QuestionRoomDetailView({
               aria-label="문제 사진 크게 보기"
             >
               {photoUrl ? (
-                <img
+                <PhotoImage
                   src={photoUrl}
                   alt="문제 사진"
                   loading="lazy"
                   className="max-h-[300px] w-full rounded-2xl bg-blue-soft object-contain"
+                  fallback={
+                    <span className="flex h-32 w-full items-center justify-center rounded-2xl bg-blue-soft text-[12px] font-semibold text-navy/30">
+                      문제 사진 불러오는 중…
+                    </span>
+                  }
                 />
               ) : (
                 <span className="flex h-32 w-full items-center justify-center rounded-2xl bg-blue-soft text-[12px] font-semibold text-navy/30">
@@ -330,12 +336,17 @@ export function QuestionRoomDetailView({
                       className="mt-2.5 block w-full"
                       aria-label="풀이 사진 크게 보기"
                     >
-                      <img
+                      <PhotoImage
                         src={answerMediaUrl}
                         alt="선생님 풀이 사진"
                         loading="lazy"
                         data-room-photo="true"
                         className="max-h-[300px] w-full rounded-xl bg-white object-contain"
+                        fallback={
+                          <span className="flex h-28 w-full items-center justify-center rounded-xl bg-white text-[11px] font-semibold text-navy/35">
+                            설명 사진을 불러오는 중…
+                          </span>
+                        }
                       />
                     </button>
                   )

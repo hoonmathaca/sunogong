@@ -1,5 +1,6 @@
 import { useEffect, useRef, type TouchEvent } from 'react'
 import { bodyScrollLock } from '../lib/bodyScrollLock'
+import { usePhotoSrc } from './PhotoImage'
 
 interface PhotoPagerProps {
   /** 사진 주소 (서명 URL). 비어 있는 항목은 '불러오는 중'으로 보인다 */
@@ -45,8 +46,12 @@ export function PhotoPager({ urls, index, onIndexChange, onClose, altPrefix = '�
     }
   }, [])
 
+  /* 사진 주소 (.heic 이면 바꾼 주소) — 갈아타기 전에 건다 */
+  const currentUrl = total === 0 ? null : (urls[Math.min(Math.max(0, index), total - 1)] ?? null)
+  const photo = usePhotoSrc(currentUrl)
+
   if (total === 0) return null
-  const src = urls[Math.min(Math.max(0, index), total - 1)]
+  const src = photo.converting ? null : photo.src
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0]
@@ -96,7 +101,9 @@ export function PhotoPager({ urls, index, onIndexChange, onClose, altPrefix = '�
         {src ? (
           <img src={src} alt={`${altPrefix} ${index + 1}`} className="max-h-full max-w-full rounded-2xl object-contain" />
         ) : (
-          <p className="text-[13px] font-semibold text-white/70">사진을 불러오는 중…</p>
+          <p className="text-[13px] font-semibold text-white/70">
+            {photo.converting ? '사진을 여는 중…' : '사진을 불러오는 중…'}
+          </p>
         )}
 
         {total > 1 ? (
