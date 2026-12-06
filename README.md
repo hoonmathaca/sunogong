@@ -1342,3 +1342,33 @@ select public.cleanup_stale_study_sessions();
 - 스크린샷(`downloads/`): `sunogong-ranking-streak-cards-1280.png` · `-360.png`(두 연속 카드), `sunogong-ranking-streak-360.png`(랭킹 전체), `sunogong-ranking-poster-2026-12.png` · `-2026-11.png`(포스터 그림), `훈수학학원_2026년_12월_랭킹.pdf` · `훈수학학원_2026년_11월_랭킹.pdf`(포스터 PDF).
 - 참고: `node tools/check-admin-calendar.mjs` 는 이번 달에 **기록이 하나도 없는 날이 없어**(모든 학생이 매일 기록) 검증용 학생을 만든 직후 `검증할 빈 날짜를 찾지 못했어요` 로 멈춘다. 이번 변경과 무관한 데이터 조건이며, 그때 남은 검증용 학생(이번 실행 2명 + 이전에 남아 있던 2명)은 지워 **학생 57명·기록 361건** 그대로임을 확인했다.
 - 남은 것: 12월 초처럼 **모든 학생이 같은 일수로 동점**이면 카드에 20명이 모두 1위로 나와 화면이 길어진다(예전 통합 연속 카드도 같았다). 필요하면 포스터처럼 `…외 N명` 으로 접는 방식을 화면에도 넣을 수 있다.
+
+## 33. 아이폰 HEIC 사진 — 올릴 때 JPEG 로 바꾸고, 이미 올라간 .heic 도 화면에 (2026-12-06)
+
+원장님 지시: **"선오공에서 heic 사진 자동변환 및 기존사진 표시 수정해줘"**. 아이폰으로 낸 숙제 사진(`.heic`/`.heif`)이 안드로이드 크롬·데스크톱 크롬 관리자 화면에서 엑박으로 보였다. 원인은 두 가지 — ① 올릴 때 브라우저가 HEIC 를 열지 못하면 `prepareQuestionImage` 가 **원본을 그대로** Storage 에 올렸고, ② 이미 올라간 `.heic` 을 `<img src>` 로만 그렸다(크롬은 HEIC 를 못 그림).
+
+**올리기** (`src/lib/imageCompress.ts` · `src/lib/heic.ts`)
+- `prepareQuestionImage` 가 사진을 열지 못하면(아이폰 HEIC 등) `heic2any` 로 **JPEG 로 바꿔 한 번 더** 연다. 그 뒤에는 예전과 같은 압축(긴 변 1200px · JPEG 0.72, 질문은 1400px·0.82)이라 올라가는 파일은 `.jpg`(장당 60~150KB)다.
+- 사파리는 HEIC 를 직접 열 수 있어 변환을 건너뛰고 곧장 줄인다(아이폰 학생은 1.3MB 짜리 heic2any 를 받지 않는다).
+- `heic2any` 는 **HEIC 를 실제로 만났을 때만** `import('heic2any')` 로 내려받는다 — 빌드에서 따로 떨어진 조각(`assets/heic2any-*.js`, gzip 341KB)이고 JPG·PNG 만 쓰는 학생에게는 전송되지 않는다.
+- libheif 디코딩은 메모리를 크게 써서 **한 번에 한 장씩** 차례로 바꾼다(여러 장을 동시에 풀지 않는다).
+- 관리자 답변의 해설지 사진도 HEIC 면 JPEG 으로 바꿔 올린다(`answerQuestion`).
+
+**보기** (`src/lib/heic.ts` · `src/components/PhotoImage.tsx`)
+- `.heic`/`.heif` 경로·서명 URL 은 `fetch` → `heic2any` → 캔버스로 긴 변 1600px JPEG → **Blob URL** 로 그린다. 바꾸는 동안은 `사진을 여는 중…`, 바꾸지 못하면 원본 주소로 한 번 걸어 본다(사파리는 원본도 그릴 수 있다).
+- Blob URL 은 화면이 닫히면 `URL.revokeObjectURL` 로 돌려준다. 바꾼 사진(Blob)은 최근 24장까지 기억해 두어 창을 닫았다 열어도 다시 풀지 않는다.
+- 적용한 곳: 관리자 **숙제관리** 사진 칸·**질문함** 문제 사진·풀이 사진·답변 작성 창, **PhotoPager**(좌우로 넘겨도 그때그때 변환), **ImageViewer**(크게 보기), 학생 문제함·질문방·숙제 사진 고르기 미리보기.
+- 이미 Storage 에 올라간 유이레 학생 2026-12-06 사진 4장은 **파일을 건드리지 않고** 화면에서 바로 보인다(그대로 `.heic` 로 남아 있다 — 지우거나 다시 올리지 않았다).
+
+**화면 문구** — 바뀐 것 없습니다. 새 안내는 「사진을 여는 중…」 하나뿐이다.
+
+### 33-1. 검증 (2026-12-06)
+
+- `npm run build`(타입 오류 0) · `npm run typecheck` 통과. 단위 **780건**(+13 — HEIC 판별: `.heic`/`.heif`/대문자/서명 URL 의 `?token`/`heic` 만 든 JPG 이름/빈 값, MIME `image/heic`·`image/heif`·`image/heic-sequence`·MIME 이 비어도 확장자로·JPG 는 아님), 화면 스모크 **전 화면 렌더** 통과.
+- 브라우저에서 실제 유이레 학생 사진(573KB `.heic`)으로 올리기 준비를 돌려 확인 — **JPEG 63KB · 554×1200 · 2.2초**(첫 변환, 조각 내려받기 포함), 흰 화면이 아닌 실제 그림. 일반 JPEG(3000×2000)는 예전 그대로 1200×800 으로 줄어든다.
+- 실서비스 `https://sunogong.vercel.app` (새 번들 `index-D5lsIF7g.js`, 1280×1000) `node tools/check-heic-photo.mjs https://sunogong.vercel.app /workspace/screenshots` — **7건 통과**:
+  - 2026-12-06 유이레 제출(사진 4장, 모두 `.heic`)을 관리자 숙제관리에서 열어 **4장 모두 실제 픽셀로 그려짐**(739×1600, `blob:` 주소 = JPEG 로 바꾼 것), `assets/heic2any-DnbJVgvU.js` 를 실제로 내려받음, 화면 오류 0.
+  - 크게 보기(PhotoPager)에서 **1번·2번 사진 모두** 그려진다.
+- 스크린샷: `screenshots/sunogong-heic-fix-modal.png`(관리자 모달 사진 4장) · `screenshots/sunogong-heic-fix-pager.png`(크게 보기 1/4).
+- DB·Storage 는 **읽기만** 했습니다(제출 확인 창을 열어 서명 URL 만 만들었다). 승인·반려·사진 변경 없음.
+- 남은 것: 이미 올라간 `.heic` 파일은 Storage 에 그대로 있다(볼 때마다 브라우저에서 변환). 사진이 아주 많아지면 한 번에 JPEG 으로 바꿔 다시 올리는 정리 작업을 따로 할 수 있다 — 지금은 4장뿐이라 그대로 두었다.
