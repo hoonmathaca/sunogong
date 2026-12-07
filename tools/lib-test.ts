@@ -716,6 +716,7 @@ eq('문제 수 상한: 999까지 글자가 쌓인다', [appendProblemDigit('99',
 eq('문제 수 상한: 999를 넘는 자리는 막힌다', [appendProblemDigit('999', '1'), appendProblemDigit('999', '0'), appendProblemDigit('100', '0')], [{ text: '999', blocked: true }, { text: '999', blocked: true }, { text: '100', blocked: true }])
 eq('문제 수 상한: 값과 안내 문구', [MAX_PROBLEMS, PROBLEMS_LIMIT_MESSAGE], [999, '문제 수는 999개까지 넣을 수 있어요.'])
 eq('문제 수 상한: 글자가 아닌 자리는 그대로', appendProblemDigit('12', 'a'), { text: '12', blocked: false })
+eq('문제 수 입력: 앞의 0 은 자리표시 — 0 다음 숫자는 0 을 지운다', [appendProblemDigit('0', '5'), appendProblemDigit('0', '0'), appendProblemDigit('', '7'), appendProblemDigit('12', '3')], [{ text: '5', blocked: false }, { text: '0', blocked: false }, { text: '7', blocked: false }, { text: '123', blocked: false }])
 eq('문제 수 상한 판정', [problemsOverLimit('999'), problemsOverLimit('1000'), problemsOverLimit(999), problemsOverLimit(''), problemsOverLimit(null), problemsOverLimit('12a')], [false, true, false, false, false, false])
 
 /* 학생이 오늘 학원 공부 문제 수를 직접 수정 (2026-11-23) */

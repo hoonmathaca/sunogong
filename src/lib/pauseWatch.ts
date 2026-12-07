@@ -32,12 +32,14 @@ export function secondsUntilAutoEnd(pausedSeconds: number): number {
 /**
  * 키패드에서 한 자리 더 눌렀을 때의 입력값.
  * 999를 넘는 숫자가 되면 그대로 두고 blocked=true — 화면이 안내 문구를 띄운다.
+ * (수정 창은 지금 기록 0 을 '0' 으로 채워 열리므로, 0 다음에 숫자를 누르면 앞의 0 은 지운다 — 0123 → 123)
  */
 export function appendProblemDigit(current: string, digit: string): { text: string; blocked: boolean } {
   const base = String(current ?? '').replace(/[^0-9]/g, '')
   const nextDigit = String(digit ?? '').replace(/[^0-9]/g, '').slice(0, 1)
   if (!nextDigit) return { text: base, blocked: false }
-  const next = `${base}${nextDigit}`
+  const head = base === '0' ? '' : base
+  const next = `${head}${nextDigit}`
   if (Number(next) > MAX_PROBLEMS) return { text: base, blocked: true }
   return { text: next, blocked: false }
 }
