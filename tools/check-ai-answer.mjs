@@ -71,7 +71,7 @@ const student = await run(
 )
 console.log(`검증용 학생 ${student.name} (${code}) ${student.id}`)
 
-const problemPhoto = readFileSync(new URL('../.tmp/ai-problem.png', import.meta.url))
+const problemPhoto = readFileSync(new URL('./fixtures/ai-problem.png', import.meta.url))
 
 let browser
 let questionId = null

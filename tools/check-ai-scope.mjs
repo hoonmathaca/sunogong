@@ -28,8 +28,8 @@ const run = async (promise) => {
   return data
 }
 
-/** 문제 사진 (PIL 로 미리 만든 것 — .tmp/scope-*.png) */
-const imageOf = (file) => readFileSync(new URL(`../.tmp/${file}`, import.meta.url))
+/** 문제 사진 (tools/fixtures 에 함께 둔 것) */
+const imageOf = (file) => readFileSync(new URL(`./fixtures/${file}`, import.meta.url))
 
 const cases = [
   {
