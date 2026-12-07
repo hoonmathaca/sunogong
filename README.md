@@ -1501,8 +1501,9 @@ select public.cleanup_stale_study_sessions();
   5. DB 한도: 3,000자 답변 저장 성공, 8,001자는 여전히 제약 위반
   6. **긴 풀이 스트레스**(문제 3개, `tools/fixtures/ai-geometry-long.png`, API 직접 호출): **1,042자**를 15초에 끝까지(답·스스로 확인까지, 끊김 없음), DB 저장 값과 동일 — 예전 1,600토큰 한도에서 끊기던 상황
   7. 검증용 학생·질문·사진 **0건** 정리 확인
+- 이어쓰기 로직은 **가짜 응답으로 따로 확인**했다 — `node tools/check-ask-ai.mjs` **12건 전부 통과**: 1차 응답을 `stop_reason=max_tokens` 로 끊으면 2차 호출에 **1차 글이 assistant prefill 로 그대로 실리고**(`max_tokens` 4,096), 두 응답을 이어 붙인 글이 저장/응답된다. 두 번 다 끊기면 **저장하지 않고** `ai_truncated`·잠금 해제. (실행 방법은 스크립트 맨 위 주석 참고 — `api/ask-ai.ts` 를 `.tmp/api` 로 먼저 굽는다)
 - 스크린샷: `downloads/sunogong-ai-admin-full-1024.png`(전문 보임+완료 버튼) · `downloads/sunogong-ai-complete-confirm-1024.png`(확인 창) · `downloads/sunogong-ai-complete-admin-1024.png`(답변 완료) · `downloads/sunogong-ai-complete-student-360.png` · `downloads/sunogong-ai-complete-student-answered-360.png`(학생 답변 완료)
 - 알아 둘 것
-  - 이어쓰기(continuation)는 실서비스 점검에서 **끊김이 재현되지 않아** 실제로 발동하지 않았다(모든 풀이가 1,042자 이하). 발동 조건은 `stop_reason=max_tokens` 하나뿐이고, 한 번 더 끊기면 저장하지 않고 오류로 돌려준다.
+  - 이어쓰기(continuation)는 실서비스 점검에서 **끊김이 재현되지 않아** 실제로 발동하지 않았다(모든 풀이가 1,042자 이하). 발동 조건은 `stop_reason=max_tokens` 하나뿐이고, 한 번 더 끊기면 저장하지 않고 오류로 돌려준다 — 이 경로는 `tools/check-ask-ai.mjs` 가 가짜 응답으로 확인한다.
   - 4,096토큰 + 이어쓰기 1회면 1,500자 지침의 네 배가 넘지만, Vercel Hobby 상한(`maxDuration 60`) 때문에 세 번 연속 호출은 60초를 넘길 수 있다 — 지금은 최대 두 번만 부른다.
   - 제보에 있던 이지빈 학생의 끊긴 질문 3건은 **제보 시점에 운영 DB(`qdzlenhmhszdsnygslhp`)에 남아 있지 않았다**(질문 0건·사진 폴더 0개). 그래서 기존 데이터는 건드리지 않았고, 같은 상황을 테스트 데이터로 재현해 검증했다.
