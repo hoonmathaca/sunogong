@@ -505,7 +505,7 @@ async function callClaude(input: {
   apiKey: string
   system: string
   messages: AnthropicMessage[]
-}): Promise<{ text: string; stopReason: string; debug: string }> {
+}): Promise<{ text: string; stopReason: string }> {
   const response = await fetch(ANTHROPIC_URL, {
     method: 'POST',
     headers: {
@@ -536,8 +536,7 @@ async function callClaude(input: {
     .map((block) => block.text ?? '')
     .filter(Boolean)
     .join('')
-  const types = (parsed?.content ?? []).map((block) => `${block?.type}:${(block?.text ?? '').length}`).join(',')
-  return { text: answer, stopReason: (parsed?.stop_reason ?? '').trim(), debug: `${types}|usage?` }
+  return { text: answer, stopReason: (parsed?.stop_reason ?? '').trim() }
 }
 
 /**
@@ -550,7 +549,7 @@ async function askClaude(input: {
   system: string
   userText: string
   image: { data: string; mediaType: string }
-}): Promise<{ answer: string; truncated: boolean; debug: string }> {
+}): Promise<{ answer: string; truncated: boolean }> {
   const first: AnthropicMessage = {
     role: 'user',
     content: [
@@ -564,7 +563,6 @@ async function askClaude(input: {
 
   let answer = ''
   let stopReason = ''
-  const debug: string[] = []
   for (let round = 0; round <= MAX_CONTINUATIONS; round += 1) {
     /* 끊긴 글을 assistant 로 넣으면 그 다음부터 이어서 쓴다 (끝 공백은 떼어야 한다) */
     const messages: AnthropicMessage[] =
@@ -574,7 +572,6 @@ async function askClaude(input: {
     const result = await callClaude({ apiKey: input.apiKey, system: input.system, messages })
     answer = answer ? answer + result.text : result.text
     stopReason = result.stopReason
-    debug.push(`${round}:${stopReason}:${result.text.length}:${result.debug}`)
     if (stopReason !== 'max_tokens') break
   }
 
@@ -611,8 +608,8 @@ async function askClaude(input: {
 /* 응답 도우미                                                          */
 /* ------------------------------------------------------------------ */
 
-function fail(res: ApiResponse, status: number, error: string, message: string, extra?: Record<string, unknown>): void {
-  res.status(status).json({ ok: false, error, message, ...(extra ?? {}) })
+function fail(res: ApiResponse, status: number, error: string, message: string): void {
+  res.status(status).json({ ok: false, error, message })
 }
 
 const MESSAGES: Record<string, string> = {
@@ -753,7 +750,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     if (!result.answer) {
-      fail(res, 502, 'ai_empty', MESSAGES.ai_empty, { detail: result.debug })
+      fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
       return
     }
     /* 끝까지 쓰지 못한 풀이는 저장하지 않는다 (학생이 중간에서 끊긴 답을 보지 않게) */
