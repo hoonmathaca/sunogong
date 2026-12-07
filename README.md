@@ -1462,3 +1462,47 @@ select public.cleanup_stale_study_sessions();
   - 모델은 같은 문제라도 표현이 조금씩 달라진다(예: `3x` 를 "3번 곱한" 으로 쓴 적이 한 번 있음 — 답은 맞았지만 문장이 어색하다). 지침을 더 조여야 하면 시스템 프롬프트 8번 뒤에 문장 규칙을 붙이면 된다.
   - 학생 1일 30개·한 번에 60초(Vercel Hobby 상한)로 묶어 두었다. 두 값을 바꾸려면 `api/ask-ai.ts` 의 `DAILY_LIMIT`, `config.maxDuration`.
   - AI 풀이도 질문 정리(답변 7일 뒤)와 함께 사라진다(같은 줄).
+
+---
+
+## 36. 🔧 AI 풀이 끊김 수정 + 관리자 「✅ AI 답변으로 완료」 (2026-12-07)
+
+원장님 제보 두 가지: **① 답변 시간이 길어지면 풀이 적다가 중단된다**(사다리꼴 문제에서 `…같은 이름의 E가 AC 위에도 있` 에서 끊김) **② AI가 해준 답변을 관리자가 볼 수 없고, 맞으면 그대로 답변 완료시킬 수 있으면 좋겠다**.
+
+### 36-1. 왜 끊겼나 — `max_tokens` 1,600 에서 잘린 글을 그대로 저장
+- `api/ask-ai.ts` 가 `MAX_TOKENS = 1600` 으로 부르고 응답의 `stop_reason` 을 보지 않았다. Haiku 가 한도에서 멈추면 **문장 중간에서 끊긴 글이 그대로 `ai_answer` 에 저장**됐다(서버는 성공으로 응답).
+- 프롬프트는 "1,200자 안쪽"을 요구했지만 도형·서술형 풀이는 그보다 길어지기 쉽고, 모델이 중간에 "먼저 확인할 점" 같은 설명을 덧붙이면 1,600토큰을 먼저 다 썼다.
+- 시간 제한은 문제가 아니었다 — 실서비스에서 3문제짜리 긴 풀이도 **15초**에 끝났다(`config.maxDuration = 60`).
+
+### 36-2. 고친 것 (`api/ask-ai.ts` · `src/lib/aiAnswer.ts`)
+- **`MAX_TOKENS` 1,600 → 4,096** (지침 1,500자의 두 배 이상).
+- 응답의 **`stop_reason` 을 본다**. `max_tokens` 로 끊기면 **끊긴 글을 assistant 로 되돌려 주고 이어서 쓰게** 한다(`MAX_CONTINUATIONS = 1`, 과금은 입력 토큰만 조금 늘어난다).
+- 이어 써도 또 끊기면 **잘린 글을 저장하지 않는다** — `ai_truncated`("풀이가 길어 끝까지 쓰지 못했어요. 잠시 뒤 다시 시도해 주세요.")로 응답하고 잠금(`ai_started_at`)을 풀어 바로 다시 시도할 수 있게 한다.
+- 지침 7번을 "3~5단계로 간단히, 1,500자 안쪽"으로 바꾸고 **10번 "답과 스스로 확인까지 다 쓰고 문장을 중간에 끊지 않는다"** 를 더했다(앱·서버 두 프롬프트 같은 내용).
+- 단위 테스트가 서버 소스를 읽어 **`MAX_TOKENS = 4096`·`stop_reason`·이어쓰기·`ai_truncated`·끊지 않기 지침**을 대조한다.
+
+### 36-3. 관리자가 AI 답변을 읽고, 그대로 답변 완료 (`src/admin/AiAnswerBox.tsx` · `QuestionsPanel.tsx` · `lib/questions.ts`)
+- **`🤖 AI 선오공이 풀이` 칸**이 `line-clamp-4` 로 네 줄에서 잘려 `···` 로 끝나던 것을 새 컴포넌트 `AiAnswerBox` 로 바꿨다.
+  - **기본 펼침**. 길면 칸 안에서 최대 420px **스크롤**해서 끝까지 읽고, 「접기」로 카드를 짧게 볼 수 있다(240자·4줄 이하면 접기 버튼 없음).
+  - `data-ai-box`·`data-ai-expanded`·`data-ai-chars`·`data-ai-text`·`data-ai-toggle` 로 점검 스크립트가 전문·글자 수를 대조한다.
+- 답변 대기 + `ai_answer` 가 있는 카드에 **`✅ AI 답변으로 완료`** 버튼(`data-ai-complete`). 누르면 **확인 창**이 AI 풀이 전문과 함께 뜨고, 「답변 완료」를 누르면 `completeWithAiAnswer()` 가 `answer = ai_answer`·`answered_at`·`answered_by='선오공이'`·`student_read_at=null` 로 저장한다.
+  - **친구들의 질문방에는 올리지 않는다**(`room_published` 그대로). 공개하려면 「답변 수정」에서 제목·공개를 켠다 — 확인 창에도 그렇게 안내한다.
+  - 이미 답변을 단 질문·AI 풀이가 없는 질문에는 버튼이 없다(`canCompleteWithAi`).
+- **학생 화면 중복 방지**: 선생님 답변이 AI 풀이와 같은 글이면 AI 칸을 또 그리지 않고 「🤖 이 풀이는 AI가 쓰고 선생님이 확인해서 답변으로 보냈어요」 한 줄만 남긴다(`data-ai-answer-adopted`).
+- **DB 한도**: `study_questions.answer` 가 2,000자 제한이라 긴 AI 풀이(최대 8,000자)를 옮겨 담을 수 없었다 → `supabase/migrate-2026-12-07-answer-8000.sql` 로 **8,000자**로 넓혔다(운영 DB 적용 완료, `schema.sql` 도 같은 값). 앱의 `QUESTION_ANSWER_MAX` 도 8,000. 한도만 넓히므로 앱·훈출이 쓰던 값은 그대로 유효하다.
+
+### 36-4. 검증 (2026-12-07, 커밋 `bb66344`)
+- `npm run typecheck` · `npm run build` 통과. 단위 **879건**(+13 — 완료 가능 조건 6·답변 한도=AI 한도·서버 4,096/stop_reason/이어쓰기/저장 안 함/끊지 않기 지침), 화면 스모크 **334건**(+7 — 관리자 칸 기본 펼침·끝까지 보임·접기 버튼·완료된 풀이 중복 없음).
+- 실서비스 `https://sunogong.vercel.app`(새 번들 `index-BLsFxYQV.js`, 360×780 학생 / 1024×900 관리자) — 새 점검 `node tools/check-ai-complete.mjs` **44건 전부 통과**:
+  1. 중2 학생(기본 과정 중2-2)이 **사다리꼴 EF 문제**(`tools/fixtures/ai-geometry.png`)로 질문 → 🤖 풀이가 **15초**에 나오고 `답: 4 cm`·`스스로 확인:`까지 **완결**(542~637자, 끊긴 표시 없음) · 화면 글자 수 = DB 길이
+  2. 관리자 카드: AI 칸 **기본 펼침**(`data-ai-expanded=on`)·`data-ai-chars` = DB 길이·**전문 594자 그대로**·`line-clamp` 없음·긴 글은 스크롤(client 420 / scroll 507, overflow auto)
+  3. 「✅ AI 답변으로 완료」 → 확인 창(제목·전문·질문방 미공개 안내) → `답변 완료` → DB `answered_at`·`answer = ai_answer`(637자)·`answered_by=선오공이`·`room_published=false`, 카드 「답변 완료」·버튼 사라짐
+  4. 학생 화면: 「답변 완료」 배지·선생님 답변에 AI 전문·**AI 칸 중복 없음**·확인 문구 1개, 360px 가로 넘침 없음
+  5. DB 한도: 3,000자 답변 저장 성공, 8,001자는 여전히 제약 위반
+  6. **긴 풀이 스트레스**(문제 3개, `tools/fixtures/ai-geometry-long.png`, API 직접 호출): **1,042자**를 15초에 끝까지(답·스스로 확인까지, 끊김 없음), DB 저장 값과 동일 — 예전 1,600토큰 한도에서 끊기던 상황
+  7. 검증용 학생·질문·사진 **0건** 정리 확인
+- 스크린샷: `downloads/sunogong-ai-admin-full-1024.png`(전문 보임+완료 버튼) · `downloads/sunogong-ai-complete-confirm-1024.png`(확인 창) · `downloads/sunogong-ai-complete-admin-1024.png`(답변 완료) · `downloads/sunogong-ai-complete-student-360.png` · `downloads/sunogong-ai-complete-student-answered-360.png`(학생 답변 완료)
+- 알아 둘 것
+  - 이어쓰기(continuation)는 실서비스 점검에서 **끊김이 재현되지 않아** 실제로 발동하지 않았다(모든 풀이가 1,042자 이하). 발동 조건은 `stop_reason=max_tokens` 하나뿐이고, 한 번 더 끊기면 저장하지 않고 오류로 돌려준다.
+  - 4,096토큰 + 이어쓰기 1회면 1,500자 지침의 네 배가 넘지만, Vercel Hobby 상한(`maxDuration 60`) 때문에 세 번 연속 호출은 60초를 넘길 수 있다 — 지금은 최대 두 번만 부른다.
+  - 제보에 있던 이지빈 학생의 끊긴 질문 3건은 **제보 시점에 운영 DB(`qdzlenhmhszdsnygslhp`)에 남아 있지 않았다**(질문 0건·사진 폴더 0개). 그래서 기존 데이터는 건드리지 않았고, 같은 상황을 테스트 데이터로 재현해 검증했다.
