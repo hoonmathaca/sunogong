@@ -214,7 +214,9 @@ try {
   check('3 답변 창: 공개 스위치 기본 ON', (await editor.locator('[data-room-publish-switch]').getAttribute('data-room-publish-switch')) === 'on')
   check('3 답변 창: AI 풀이 안내', (await editor.locator('[data-ai-fill="true"]').count()) === 1)
   check('3 답변 창: AI 풀이만 공개 안내', (await editor.locator('[data-room-publish-only="true"]').count()) === 1)
-  await admin.screenshot({ path: `${shotDir}/sunogong-ai-room-only-1024.png` })
+  /* 앞 창이 닫히는 애니메이션과 토스트가 사라지기를 기다린 뒤, 답변 창만 찍는다 */
+  await admin.waitForTimeout(6000)
+  await editor.screenshot({ path: `${shotDir}/sunogong-ai-room-only-1024.png` })
   const saveOnly = editor.getByRole('button', { name: 'AI 풀이만 공개' })
   check('3 답변 창: 저장 버튼이 「AI 풀이만 공개」', (await saveOnly.count()) === 1)
   await saveOnly.click()
