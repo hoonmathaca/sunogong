@@ -588,7 +588,7 @@ async function askClaude(input: {
           { role: 'assistant', content: trimmed },
           {
             role: 'user',
-            content: `방금 쓴 풀이가 ${trimmed.length}자야. ${ANSWER_SOFT_MAX}자 안쪽으로 줄여서 다시 써 줘. 단계는 2단계까지만, 설명은 한 줄씩, 식 위주로. "답:"과 "스스로 확인:"은 꼭 남겨.`,
+            content: `방금 쓴 풀이가 ${trimmed.length}자야. ${ANSWER_SOFT_MAX}자가 넘으면 안 되니까 ${ANSWER_SOFT_MAX - 50}자 안쪽으로 줄여서 다시 써 줘. 중간 계산은 결과만 남기고, 단계는 2단계까지만, 설명은 한 줄씩, 식 위주로. "답:"과 "스스로 확인:"은 꼭 남겨.`,
           },
         ],
       })
