@@ -273,6 +273,8 @@ const MAX_CONTINUATIONS = 1
 const ANSWER_MAX = 8000
 /** 학생 화면에 보여 줄 풀이 길이 (넘으면 한 번 더 불러 줄인다) */
 const ANSWER_SOFT_MAX = 500
+/** 이만큼 지났으면 줄이기를 건너뛴다 (함수 상한 60초를 넘겨 풀이를 잃지 않게) */
+const SHORTEN_DEADLINE_MS = 25 * 1000
 /** 학생 한 명이 하루에 받을 수 있는 AI 풀이 수 */
 const DAILY_LIMIT = 30
 /** 이 시간이 지난 잠금은 풀린 것으로 본다 (응답이 끊겨 잠금이 남았을 때) */
@@ -562,6 +564,7 @@ async function askClaude(input: {
     ],
   }
 
+  const startedAt = Date.now()
   let answer = ''
   let stopReason = ''
   for (let round = 0; round <= MAX_CONTINUATIONS; round += 1) {
@@ -576,9 +579,15 @@ async function askClaude(input: {
     if (stopReason !== 'max_tokens') break
   }
 
-  /* 500자를 넘으면 한 번만 더 불러 짧게 다시 쓴다 (아이 화면에 길게 늘어놓지 않게) */
+  /* 500자를 넘으면 한 번만 더 불러 짧게 다시 쓴다 (아이 화면에 길게 늘어놓지 않게)
+   * 단, 이미 오래 걸렸으면 줄이기를 건너뛴다 — 줄이기까지 하다 60초를 넘겨 풀이를 통째로 잃는 것보다 낫다
+   * (2026-12-08: 어려운 도형 문제에서 줄이기 요청 뒤 FUNCTION_INVOCATION_TIMEOUT) */
   const trimmed = answer.trim()
-  if (!stopReason.includes('max_tokens') && trimmed.length > ANSWER_SOFT_MAX) {
+  if (
+    !stopReason.includes('max_tokens') &&
+    trimmed.length > ANSWER_SOFT_MAX &&
+    Date.now() - startedAt < SHORTEN_DEADLINE_MS
+  ) {
     try {
       const again = await callClaude({
         apiKey: input.apiKey,
