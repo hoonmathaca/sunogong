@@ -12,6 +12,7 @@ import {
   mediaKindFromPath,
 } from '../lib/questionBoard'
 import type { Student, StudyQuestion } from '../lib/types'
+import { AiAnswerBlock } from './AiAnswerBlock'
 import { QuestionAskForm } from './QuestionAskForm'
 
 interface QuestionBoardScreenProps {
@@ -86,6 +87,15 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
       .then((signed) => setUrls((prev) => ({ ...prev, ...signed })))
   }
 
+  /** 올린 자리에서 AI 풀이를 받으면 아래 카드도 바로 보여 준다 */
+  const handleAiAnswered = (questionId: string, answer: string, answeredAt: string | null) => {
+    setQuestions((prev) =>
+      prev.map((item) =>
+        item.id === questionId ? { ...item, ai_answer: answer, ai_answered_at: answeredAt } : item,
+      ),
+    )
+  }
+
   const answeredCount = questions.filter(isAnswered).length
   const waitingCount = questions.length - answeredCount
 
@@ -120,7 +130,13 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
             모르는 문제를 사진으로 찍어 올려 주세요. 한 줄로 어디서 막혔는지 적으면 더 좋아요.
           </p>
           <div className="mt-3">
-            <QuestionAskForm studentId={student.id} onSubmitted={handleSubmitted} compact />
+            <QuestionAskForm
+              studentId={student.id}
+              grade={student.grade}
+              onSubmitted={handleSubmitted}
+              onAiAnswered={handleAiAnswered}
+              compact
+            />
           </div>
         </section>
 
@@ -176,6 +192,14 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                         </span>
                         {newlyRead.includes(question.id) ? (
                           <span className="rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white">새 답변</span>
+                        ) : null}
+                        {question.curriculum ? (
+                          <span
+                            data-question-course={question.curriculum}
+                            className="rounded-full border border-blue-line bg-white px-2 py-1 text-[10px] font-bold text-navy/50"
+                          >
+                            {question.curriculum}
+                          </span>
                         ) : null}
                       </div>
                       <span className="text-[11px] font-semibold text-navy/40">
@@ -277,6 +301,21 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                         선오공이가 확인하고 있어요. 조금만 기다려 주세요!
                       </p>
                     )}
+
+                    {/* 🤖 AI 풀이 — 선생님 답변과 다른 칸. 이미 받았으면 저장된 풀이를 그대로 보여 준다 */}
+                    <AiAnswerBlock
+                      question={question}
+                      course={question.curriculum ?? null}
+                      onSaved={(questionId, answer, answeredAt) =>
+                        setQuestions((prev) =>
+                          prev.map((item) =>
+                            item.id === questionId
+                              ? { ...item, ai_answer: answer, ai_answered_at: answeredAt }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
                   </li>
                 )
               })}

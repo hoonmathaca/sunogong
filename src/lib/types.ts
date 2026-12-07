@@ -132,6 +132,17 @@ export interface StudyQuestion {
   draft_open?: boolean
   /** 관리자 목록에서 학생 이름·학년을 함께 읽는다 */
   students?: { name: string | null; grade: string | null } | { name: string | null; grade: string | null }[] | null
+  /* ── 과정 선택 + AI 풀이 (2026-12-07) ── */
+  /** 학생이 고른 과정 (예: '중1-2', '공통수학1') */
+  curriculum?: string | null
+  /** 🤖 AI(Claude Haiku 5.5)가 쓴 단계별 풀이 — 한 번 만들면 저장해 둔다 */
+  ai_answer?: string | null
+  /** AI 풀이를 만든 시각 */
+  ai_answered_at?: string | null
+  /** 풀이에 쓴 모델 이름 */
+  ai_model?: string | null
+  /** 지금 만드는 중 표시 (중복 호출 방지 잠금) */
+  ai_started_at?: string | null
 }
 
 export interface HeartbeatResult {

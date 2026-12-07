@@ -451,6 +451,14 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                       </p>
                       <p className="mt-0.5 text-[10.5px] font-semibold text-navy/40">
                         {formatQuestionTime(question.created_at)}
+                        {question.curriculum ? (
+                          <span
+                            data-admin-question-course={question.curriculum}
+                            className="ml-1.5 rounded-full bg-blue-soft px-1.5 py-0.5 text-[10px] font-bold text-navy/55"
+                          >
+                            {question.curriculum}
+                          </span>
+                        ) : null}
                       </p>
                     </div>
                     <span
@@ -561,6 +569,20 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                           </p>
                         )
                       ) : null}
+                    </div>
+                  ) : null}
+
+                  {question.ai_answer ? (
+                    <div className="mx-3 mt-2 rounded-xl border border-[#1D4A9B]/10 bg-[#EEF4FF] p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-[#1D4A9B]">🤖 AI 선오공이 풀이 (학생이 참고했어요)</p>
+                        <p className="text-[10px] font-semibold text-[#1D4A9B]/45">
+                          {formatQuestionTime(question.ai_answered_at)}
+                        </p>
+                      </div>
+                      <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-[12px] leading-relaxed text-navy/70">
+                        {question.ai_answer}
+                      </p>
                     </div>
                   ) : null}
 

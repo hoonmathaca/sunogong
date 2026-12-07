@@ -3,18 +3,32 @@ import { useImeField } from '../components/ImeField'
 import { Spinner } from '../components/Keypad'
 import { PhotoCaptureButton } from '../components/PhotoCaptureButton'
 import { PhotoInputButton } from '../components/PhotoInputButton'
+import { AI_DISCLAIMER, defaultCourseFor, DEFAULT_COURSE } from '../lib/curriculum'
 import { prepareQuestionImage } from '../lib/imageCompress'
 import * as questionsApi from '../lib/questions'
 import { QUESTION_MEMO_MAX } from '../lib/questionBoard'
+import { kstDateString } from '../lib/time'
 import type { StudyQuestion } from '../lib/types'
+import { AiAnswerBlock } from './AiAnswerBlock'
+import { CoursePicker } from './CoursePicker'
 
 interface QuestionAskFormProps {
   studentId: string
+  /** 학생 학년 — 과정 기본값을 이 학년·지금 학기로 고른다 */
+  grade?: string | null
   /** 질문이 올라갔을 때 */
   onSubmitted?: (question: StudyQuestion) => void
+  /** 올린 자리에서 AI 풀이를 받았을 때 — 아래 질문 카드도 같이 갱신한다 */
+  onAiAnswered?: (questionId: string, answer: string, answeredAt: string | null) => void
   /** 올리는 중인지 (타이머 화면에서 창을 닫지 않게) */
   onBusyChange?: (busy: boolean) => void
   compact?: boolean
+}
+
+/** 한국 시간 기준 지금 몇 월인지 (학기 계산용) */
+function kstMonthNow(): number {
+  const month = Number(kstDateString().slice(5, 7))
+  return Number.isFinite(month) && month >= 1 && month <= 12 ? month : new Date().getMonth() + 1
 }
 
 /**
@@ -26,7 +40,9 @@ interface QuestionAskFormProps {
  */
 export function QuestionAskForm({
   studentId,
+  grade = null,
   onSubmitted,
+  onAiAnswered,
   onBusyChange,
   compact = false,
 }: QuestionAskFormProps): JSX.Element {
@@ -37,11 +53,16 @@ export function QuestionAskForm({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [memo, setMemo] = useState('')
+  /** 어떤 과정 문제인지 — 학년에 맞는 과정이 미리 골라져 있다 (2026-12-07) */
+  const [course, setCourse] = useState(() => defaultCourseFor(grade, kstMonthNow()) || DEFAULT_COURSE)
   const [busy, setBusy] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
   const [stage, setStage] = useState<'idle' | 'preparing' | 'uploading'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  /** 방금 올린 질문 — 그 자리에서 🤖 AI에게 물어볼 수 있게 들고 있는다 */
+  const [posted, setPosted] = useState<StudyQuestion | null>(null)
   /* 한 줄 메모 — 한글 조합 중 타이머 리렌더링에 글자가 지워지지 않게 uncontrolled 로 둔다 */
   const memoField = useImeField<HTMLInputElement>({
     value: memo,
@@ -50,8 +71,8 @@ export function QuestionAskForm({
   })
 
   useEffect(() => {
-    onBusyChange?.(busy || preparing)
-  }, [busy, preparing, onBusyChange])
+    onBusyChange?.(busy || preparing || aiBusy)
+  }, [busy, preparing, aiBusy, onBusyChange])
 
   useEffect(
     () => () => {
@@ -109,6 +130,7 @@ export function QuestionAskForm({
     setPreparing(false)
     applyFile(null)
     setMemo('')
+    setPosted(null)
     setError(null)
     setNotice(null)
     if (albumRef.current) albumRef.current.value = ''
@@ -120,6 +142,7 @@ export function QuestionAskForm({
       // 방금 올린 뒤 '하나 더 질문하기'를 누른 경우 — 새 질문을 받을 준비만 한다
       if (done) {
         setDone(false)
+        setPosted(null)
         return
       }
       setError('문제 사진을 먼저 골라 주세요.')
@@ -132,13 +155,14 @@ export function QuestionAskForm({
     // 사진 준비(줄이기)가 끝나면 올리는 중으로 바꿔 준다
     const stageTimer = window.setTimeout(() => setStage('uploading'), 1200)
     try {
-      const res = await questionsApi.createQuestion({ studentId, memo, file })
+      const res = await questionsApi.createQuestion({ studentId, memo, file, curriculum: course })
       if (!res.ok) {
         setError(res.error)
         return
       }
       reset()
       setDone(true)
+      setPosted(res.data)
       onSubmitted?.(res.data)
     } catch (submitError) {
       console.warn('[sunogong] 질문 올리기 실패:', submitError)
@@ -213,6 +237,8 @@ export function QuestionAskForm({
         </div>
       )}
 
+      <CoursePicker value={course} onChange={setCourse} disabled={busy || preparing} />
+
       <label className="block">
         <span className="text-[12px] font-bold text-navy/60">한 줄 메모 (선택)</span>
         <input
@@ -234,6 +260,34 @@ export function QuestionAskForm({
         <div className="rounded-2xl bg-[#EDE4FF] px-3 py-2.5 text-[12.5px] font-bold text-[#4A28A0]">
           ✅ 질문을 올렸어요! 선오공이가 확인하고 답을 달아줄게요.
         </div>
+      ) : null}
+
+      {/* 올린 그 자리에서 AI 풀이를 받아 본다 — 타이머 화면에서 올렸어도 바로 볼 수 있게 */}
+      {done && posted ? (
+        <div className="rounded-2xl border border-[#1D4A9B]/15 bg-white p-2">
+          <AiAnswerBlock
+            question={posted}
+            course={posted.curriculum ?? course}
+            compact
+            onBusyChange={setAiBusy}
+            onSaved={(questionId, answer, answeredAt) => {
+              setPosted((prev) =>
+                prev && prev.id === questionId ? { ...prev, ai_answer: answer, ai_answered_at: answeredAt } : prev,
+              )
+              onAiAnswered?.(questionId, answer, answeredAt)
+            }}
+          />
+          <p className="px-1 pb-0.5 text-[10.5px] font-semibold leading-snug text-navy/45">
+            🤖 {AI_DISCLAIMER} 꼭 필요한 문제는 👨‍🏫 선생님께도 올려 보세요.
+          </p>
+        </div>
+      ) : null}
+
+      {!done ? (
+        <p className="text-[10.5px] font-semibold leading-snug text-navy/40">
+          🤖 올린 뒤 <strong className="text-navy/60">AI에게 물어보기</strong>를 누르면 {course} 과정 안에서 단계별 풀이를 받을 수 있어요.
+          <span className="mt-0.5 block">{AI_DISCLAIMER}</span>
+        </p>
       ) : null}
 
       <button

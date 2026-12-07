@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react'
+import { Spinner } from '../components/Keypad'
+import { AI_DISCLAIMER } from '../lib/curriculum'
+import * as questionsApi from '../lib/questions'
+import { formatQuestionTime } from '../lib/questionBoard'
+import type { StudyQuestion } from '../lib/types'
+
+interface AiAnswerBlockProps {
+  question: StudyQuestion
+  /** 질문에 저장된 과정이 없을 때 함께 보낼 과정 (학생이 고른 것) */
+  course?: string | null
+  /** AI 풀이를 받으면 목록의 그 질문을 갱신한다 */
+  onSaved?: (questionId: string, answer: string, answeredAt: string | null) => void
+  /** 풀이를 만드는 동안 부모가 다른 창을 닫지 않게 알려 준다 */
+  onBusyChange?: (busy: boolean) => void
+  compact?: boolean
+}
+
+/**
+ * 🤖 AI 선오공이의 풀이 — 「AI에게 물어보기」 버튼과 받은 풀이를 함께 보여 준다.
+ *
+ * · 풀이는 서버(api/ask-ai.ts)가 Claude Haiku 5.5 로 만들고 DB 에 저장한다.
+ *   이미 저장된 풀이가 있으면 다시 부르지 않고 그대로 보여 준다 (중복 과금 방지).
+ * · AI 답변은 틀릴 수 있으니 항상 안내 문구를 함께 보여 준다.
+ * · 선생님(선오공이) 답변과는 다른 칸으로 두어, 선생님 답변이 먼저 잘 보이게 한다.
+ */
+export function AiAnswerBlock({
+  question,
+  course,
+  onSaved,
+  onBusyChange,
+  compact = false,
+}: AiAnswerBlockProps): JSX.Element {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [answer, setAnswer] = useState((question.ai_answer ?? '').trim())
+  const [answeredAt, setAnsweredAt] = useState<string | null>(question.ai_answered_at ?? null)
+  const aliveRef = useRef(true)
+
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+    }
+  }, [])
+
+  /* 다른 곳(관리자 화면·다른 기기)에서 풀이가 저장돼 목록이 새로 와도 따라간다 */
+  useEffect(() => {
+    if (question.ai_answer && question.ai_answer.trim() && question.ai_answer.trim() !== answer) {
+      setAnswer(question.ai_answer.trim())
+      setAnsweredAt(question.ai_answered_at ?? null)
+    }
+  }, [question.ai_answer, question.ai_answered_at, answer])
+
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+
+  const ask = async () => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const res = await questionsApi.askAi(question.id, course ?? question.curriculum ?? null)
+    if (!aliveRef.current) return
+    setBusy(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setAnswer(res.data.answer)
+    setAnsweredAt(res.data.answeredAt)
+    onSaved?.(question.id, res.data.answer, res.data.answeredAt)
+  }
+
+  if (answer) {
+    return (
+      <div
+        data-ai-answer={question.id}
+        className={`mx-3 mb-3 rounded-2xl border border-[#1D4A9B]/10 bg-[#EEF4FF] ${compact ? 'p-3' : 'p-3.5'}`}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-[14px] leading-none" aria-hidden="true">
+            🤖
+          </span>
+          <p className="text-[12px] font-bold text-[#1D4A9B]">AI 선오공이의 풀이</p>
+          <span className="ml-auto text-[10px] font-semibold text-[#1D4A9B]/50">
+            {formatQuestionTime(answeredAt)}
+          </span>
+        </div>
+        <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-navy">{answer}</p>
+        <p className="mt-2 rounded-xl bg-white/80 px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-[#1D4A9B]/70">
+          ⚠️ {AI_DISCLAIMER}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-3 mb-3 rounded-2xl border border-[#1D4A9B]/10 bg-[#F7FAFF] p-3">
+      <button
+        type="button"
+        data-ai-ask={question.id}
+        onClick={() => void ask()}
+        disabled={busy}
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#1D4A9B] text-[13.5px] font-bold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60"
+      >
+        {busy ? (
+          <>
+            <Spinner className="h-4 w-4 border-white/40 border-t-white" />
+            풀이를 쓰고 있어요…
+          </>
+        ) : (
+          <>🤖 AI에게 물어보기</>
+        )}
+      </button>
+      {busy ? (
+        <p className="mt-1.5 text-[10.5px] font-semibold text-[#1D4A9B]/60">
+          {questionsApi.AI_THINKING_MESSAGE} (10~20초 정도 걸려요)
+        </p>
+      ) : (
+        <p className="mt-1.5 text-[10.5px] font-semibold leading-snug text-[#1D4A9B]/60">
+          {course ? `${course} 과정 안에서 풀어 드려요. ` : ''}
+          {AI_DISCLAIMER}
+        </p>
+      )}
+      {error ? (
+        <p className="mt-1.5 rounded-xl bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold leading-snug text-red-500">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}

@@ -12,3 +12,4 @@ tsconfig.tsbuildinfo
 .smoke2
 __pycache__/
 .smoke*
+.vercel

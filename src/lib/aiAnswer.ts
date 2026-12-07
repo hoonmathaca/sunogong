@@ -1,0 +1,105 @@
+/**
+ * 🤖 AI 풀이(Claude Haiku 5.5)에서 화면과 서버가 함께 쓰는 순수 함수들.
+ *
+ *  · 프롬프트 만들기 — 고른 과정 범위 안에서만 풀게 하는 지침 (api/ask-ai.ts 가 그대로 쓴다)
+ *  · 오류 코드 → 학생이 읽을 말
+ *  · 한국 시간 하루 시작 (학생 1일 한도 계산)
+ *
+ * 화면 없이 점검할 수 있게 따로 모아 둔다 (tools/lib-test.ts).
+ */
+import { AI_DISCLAIMER, COURSES, courseScope, type CourseScope } from './curriculum'
+
+/** AI 풀이 모델 (원장님 확정) */
+export const AI_MODEL = 'claude-haiku-5-5'
+
+/** 한 질문의 풀이 최대 길이 (DB check 와 같다) */
+export const AI_ANSWER_MAX = 8000
+
+/** 학생 한 명이 하루에 받을 수 있는 AI 풀이 수 */
+export const AI_DAILY_LIMIT = 30
+
+/** AI 풀이가 만들어지기를 기다리는 동안 화면에 보여 준다 */
+export const AI_THINKING_MESSAGE = '선오공이가 문제를 읽고 풀이를 쓰고 있어요…'
+
+export { AI_DISCLAIMER }
+export { COURSES as AI_COURSES }
+
+/**
+ * AI 풀이 지침 — 학생이 고른 과정(예: 중1-2)보다 높은 학년 개념을 쓰지 말고,
+ * 학생이 스스로 읽고 이해할 수 있게 단계별로 쓰라고 분명히 적는다.
+ */
+export function buildAiSystemPrompt(course: string, scope: CourseScope = courseScope(course)): string {
+  return [
+    `너는 훈수학학원의 학습 도우미 '선오공이'다. 학생이 올린 수학 문제 사진과 한 줄 메모를 보고, 학생이 고른 과정(${course}) 안에서만 단계별 풀이를 쓴다.`,
+    '',
+    `[이 학생이 배운 범위] ${scope.knows}`,
+    `[절대 쓰면 안 되는 것] ${scope.avoid}`,
+    '· 위 범위를 넘는 개념·공식·용어가 필요해 보이면 그 개념을 쓰지 말고, 이 과정 안에서 풀 수 있는 다른 방법을 찾아라.',
+    '· 정말 이 과정만으로는 풀 수 없으면 "이 문제는 ○○ 개념을 배워야 풀 수 있어요. 선생님께 물어보자."라고 짧게 알려라.',
+    '',
+    '[쓰는 법]',
+    '1. 문제에서 구하는 것을 먼저 한 줄로 적는다.',
+    '2. 풀이는 1단계, 2단계 … 로 나누고, 각 단계마다 왜 그렇게 하는지를 학생이 읽는 말로 한 줄 붙인다.',
+    '3. 식은 줄을 바꿔 보기 좋게 쓰고, 답은 마지막에 "답: …"으로 분명히 적는다.',
+    '4. 맨 끝에 "스스로 확인: …" 한 줄로 검산 방법을 알려 준다.',
+    '5. 사진이 흐리거나 문제가 잘 안 보이면 추측해서 풀지 말고, 안 보이는 부분을 말하고 다시 찍어 달라고 한다.',
+    '6. 확실하지 않은 부분은 "여기는 확인이 필요해요"라고 표시한다. (AI 답변은 틀릴 수 있다)',
+    '7. 한국어로, 학생이 바로 읽을 수 있게 쉽게 쓴다. 이모지는 쓰지 않는다. 1,200자 안쪽으로 쓴다.',
+    '8. 별표(**)같은 마크다운 기호나 표는 쓰지 않는다. 단계 이름은 "1단계:"처럼 글자로만 쓴다.',
+  ].join('\n')
+}
+
+/** AI 에 함께 보내는 학생 쪽 글 (과정 + 메모) */
+export function buildAiUserText(course: string, memo: string | null | undefined): string {
+  const lines = [`과정: ${course}`]
+  const note = (memo ?? '').replace(/\s+/g, ' ').trim()
+  if (note) lines.push(`학생 메모: ${note}`)
+  lines.push('위 문제 사진을 보고 풀어 줘.')
+  return lines.join('\n')
+}
+
+/** 한국 시간 오늘 0시 (ISO) — 지금으로부터 오늘 하루가 시작된 시각 */
+export function kstTodayStartIso(now: number = Date.now()): string {
+  const kst = new Date(now + 9 * 60 * 60 * 1000)
+  const start = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 60 * 60 * 1000
+  return new Date(start).toISOString()
+}
+
+/**
+ * 서버가 돌려주는 오류 코드 → 학생이 읽을 말.
+ * 서버가 한국어 message 를 함께 보내면 그것을 그대로 쓴다.
+ */
+export function aiErrorMessage(code: string | null | undefined, message?: string | null, status?: number): string {
+  if (message && message.trim()) return message.trim()
+  const key = (code ?? '').trim()
+  if (key === 'busy' || status === 409) return '지금 이 문제의 풀이를 만들고 있어요. 조금만 기다려 주세요.'
+  if (key === 'daily_limit' || status === 429) {
+    return '오늘은 AI 풀이를 충분히 받았어요. 내일 다시 물어보거나 선생님께 올려 주세요.'
+  }
+  if (key === 'photo_type' || status === 415 || status === 413) {
+    return '이 사진은 AI가 읽을 수 없어요. 문제를 다시 찍어 올려 주세요.'
+  }
+  if (key === 'photo_missing') return '문제 사진을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+  if (key === 'not_configured' || status === 503) return 'AI 기능을 아직 준비 중이에요. 조금 뒤에 다시 시도해 주세요.'
+  if (key === 'question_not_found' || key === 'invalid_question' || status === 404) {
+    return '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
+  }
+  if (key === 'ai_auth') return 'AI 연결 설정에 문제가 있어요. 선생님께 알려 주세요.'
+  if (key === 'ai_rate') return 'AI가 잠깐 붐비네요. 1분 뒤 다시 시도해 주세요.'
+  if (key === 'ai_empty') return 'AI가 풀이를 쓰지 못했어요. 문제를 다시 찍어 올려 주세요.'
+  return 'AI 풀이를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+}
+
+/** 풀이 글 다듬기 — 앞뒤 공백 제거, 별표 마크다운 제거, 최대 길이 자르기 (저장 전) */
+export function trimAiAnswer(answer: string | null | undefined, max = AI_ANSWER_MAX): string {
+  const text = stripAiMarkdown((answer ?? '').replace(/\r\n/g, '\n')).trim()
+  return text.length > max ? text.slice(0, max) : text
+}
+
+/** AI 가 가끔 섞어 쓰는 별표 굵게(**)를 글자만 남긴다 (아이 화면에 별표가 보이지 않게) */
+export function stripAiMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+}

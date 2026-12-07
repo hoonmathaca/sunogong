@@ -941,10 +941,19 @@ create table if not exists public.study_questions (
   room_title        text,
   room_published    boolean not null default false,
   room_published_at timestamptz,
+  curriculum        text,
+  ai_answer         text,
+  ai_answered_at    timestamptz,
+  ai_model          text,
+  ai_started_at     timestamptz,
   constraint study_questions_memo_len   check (memo is null or length(memo) <= 200),
   constraint study_questions_answer_len check (answer is null or length(answer) <= 2000),
   constraint study_questions_room_title_len
-    check (room_title is null or length(btrim(room_title)) between 1 and 40)
+    check (room_title is null or length(btrim(room_title)) between 1 and 40),
+  constraint study_questions_curriculum_len
+    check (curriculum is null or length(btrim(curriculum)) between 1 and 40),
+  constraint study_questions_ai_answer_len
+    check (ai_answer is null or length(ai_answer) <= 8000)
 );
 
 alter table public.study_questions add column if not exists memo text;
@@ -958,6 +967,39 @@ alter table public.study_questions add column if not exists updated_at timestamp
 alter table public.study_questions add column if not exists room_title text;
 alter table public.study_questions add column if not exists room_published boolean not null default false;
 alter table public.study_questions add column if not exists room_published_at timestamptz;
+-- 과정 선택 + 🤖 AI 풀이 (2026-12-07) — 자세한 변경 이력은 supabase/migrate-2026-12-07-ai-answer.sql
+alter table public.study_questions add column if not exists curriculum text;
+alter table public.study_questions add column if not exists ai_answer text;
+alter table public.study_questions add column if not exists ai_answered_at timestamptz;
+alter table public.study_questions add column if not exists ai_model text;
+alter table public.study_questions add column if not exists ai_started_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'study_questions_curriculum_len'
+      and conrelid = 'public.study_questions'::regclass
+  ) then
+    alter table public.study_questions
+      add constraint study_questions_curriculum_len
+      check (curriculum is null or length(btrim(curriculum)) between 1 and 40);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'study_questions_ai_answer_len'
+      and conrelid = 'public.study_questions'::regclass
+  ) then
+    alter table public.study_questions
+      add constraint study_questions_ai_answer_len
+      check (ai_answer is null or length(ai_answer) <= 8000);
+  end if;
+end $$;
+
+create index if not exists study_questions_ai_day_idx
+  on public.study_questions (student_id, ai_answered_at desc)
+  where ai_answered_at is not null;
 
 do $$
 begin

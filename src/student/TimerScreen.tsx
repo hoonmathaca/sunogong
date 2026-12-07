@@ -647,7 +647,7 @@ export function TimerScreen({ student, initialSession = null, onFinished, onDisc
         description="사진을 찍어 올려도 타이머는 멈추지 않고 계속 가요."
         onClose={closeAsk}
       >
-        <QuestionAskForm studentId={student.id} onBusyChange={setAskBusy} compact />
+        <QuestionAskForm studentId={student.id} grade={student.grade} onBusyChange={setAskBusy} compact />
       </Modal>
 
       {/* 쉬는 지 30분 — 아직 공부 중인지 물어보기 (30분 더 응답 없으면 자동 종료) */}

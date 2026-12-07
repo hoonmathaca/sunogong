@@ -342,6 +342,33 @@ import {
 import { createScrollLock } from '../src/lib/bodyScrollLock'
 import { createModalStack } from '../src/lib/modalStack'
 import { isHeicFile, isHeicName } from '../src/lib/heic'
+import {
+  COURSES,
+  COURSE_GROUPS,
+  DEFAULT_COURSE,
+  courseForSave,
+  courseGroupLabel,
+  courseGroupOf,
+  courseScope,
+  defaultCourseFor,
+  gradeOfCourse,
+  isCourse,
+  normalizeCourse,
+  semesterOfMonth,
+} from '../src/lib/curriculum'
+import {
+  AI_ANSWER_MAX,
+  AI_DAILY_LIMIT,
+  AI_DISCLAIMER,
+  AI_MODEL,
+  aiErrorMessage,
+  buildAiSystemPrompt,
+  buildAiUserText,
+  kstTodayStartIso,
+  stripAiMarkdown,
+  trimAiAnswer,
+} from '../src/lib/aiAnswer'
+import { readFileSync } from 'node:fs'
 
 let failed = 0
 function eq(name: string, actual: unknown, expected: unknown) {
@@ -2279,7 +2306,93 @@ eq('HEIC: 파일 없음', isHeicFile(null), false)
   eq('창: 다 닫힘', stack4.count(), 0)
 }
 
-/* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
+/* 수학 과정 선택 — 학년·학기로 기본 과정, 선행/복습은 탭으로 (2026-12-07) */
+eq('과정: 묶음 3개(초·중·고)', COURSE_GROUPS.map((group) => group.key), ['elementary', 'middle', 'high'])
+eq('과정: 전체 목록 수', COURSES.length, 12 + 6 + 7)
+eq('과정: 목록 첫 과정', COURSES[0], '초1-1')
+eq('과정: 목록 끝 과정', COURSES[COURSES.length - 1], '기하')
+eq('과정: 3~8월은 1학기', [3, 8].map(semesterOfMonth), [1, 1])
+eq('과정: 9~2월은 2학기', [9, 10, 12, 1, 2].map(semesterOfMonth), [2, 2, 2, 2, 2])
+eq('과정: 학년+학기 기본(중1 12월)', defaultCourseFor('중1', 12), '중1-2')
+eq('과정: 학년+학기 기본(중1 3월)', defaultCourseFor('중1', 3), '중1-1')
+eq('과정: 학년+학기 기본(초5 9월)', defaultCourseFor('초5', 9), '초5-2')
+eq('과정: 학년+학기 기본(초1 4월)', defaultCourseFor('초1', 4), '초1-1')
+eq('과정: 고1 1학기', defaultCourseFor('고1', 4), '공통수학1')
+eq('과정: 고1 2학기', defaultCourseFor('고1', 12), '공통수학2')
+eq('과정: 고2 2학기', defaultCourseFor('고2', 9), '미적분1')
+eq('과정: 고3 1학기', defaultCourseFor('고3', 3), '미적분2')
+eq('과정: 학년 모르면 기본 과정', defaultCourseFor('미지정', 12), DEFAULT_COURSE)
+eq('과정: 빈 학년도 기본 과정', defaultCourseFor('', 3), DEFAULT_COURSE)
+eq('과정: 올바른 과정', [isCourse('중1-2'), isCourse('공통수학1'), isCourse(' 확률과 통계 ')], [true, true, true])
+eq('과정: 잘못된 과정', [isCourse('중4-1'), isCourse('수학상'), isCourse('')], [false, false, false])
+eq('과정: 묶음 판별', [courseGroupOf('초3-1'), courseGroupOf('중3-2'), courseGroupOf('공통수학1'), courseGroupOf('수학상')], ['elementary', 'middle', 'high', null])
+eq('과정: 묶음 이름', [courseGroupLabel('미적분1'), courseGroupLabel('')], ['고등', ''])
+eq('과정: 학년 칸', [gradeOfCourse('중2-1'), gradeOfCourse('공통수학2')], ['중2', ''])
+eq('과정: 저장된 과정이 올바르면 그대로', normalizeCourse('중3-1', '초6', 12), '중3-1')
+eq('과정: 이상한 과정은 학년 기본으로', normalizeCourse('중4-1', '중2', 12), '중2-2')
+eq('과정: 저장 전 다듬기', courseForSave(' 중1-2 '), '중1-2')
+eq('과정: 저장 전 빈 값', [courseForSave(''), courseForSave(null)], [null, null])
+eq('과정: 저장 전 41자', courseForSave('가'.repeat(41)), null)
+eq('과정: 40자까지 저장', courseForSave('가'.repeat(40)), '가'.repeat(40))
+
+eq('AI 범위: 중1 은 연립방정식 금지', courseScope('중1-2').avoid.includes('연립일차방정식'), true)
+eq('AI 범위: 중1 은 일차방정식은 배움', courseScope('중1-2').knows.includes('일차방정식'), true)
+eq('AI 범위: 중2 는 연립방정식 금지 아님', courseScope('중2-2').avoid.includes('연립일차방정식'), false)
+eq('AI 범위: 중2 는 이차방정식 금지', courseScope('중2-1').avoid.includes('이차방정식'), true)
+eq('AI 범위: 초3 은 문자 식 금지', courseScope('초3-2').avoid.includes('문자를 쓴 식'), true)
+eq('AI 범위: 중3 은 미적분 금지', courseScope('중3-1').avoid.includes('미적분'), true)
+eq('AI 범위: 공통수학1 은 삼각함수 금지', courseScope('공통수학1').avoid.includes('삼각함수'), true)
+eq('AI 범위: 미적분1 은 미분 배움', courseScope('미적분1').knows.includes('미분'), true)
+eq('AI 범위: 모르는 과정은 중1 범위', courseScope('수학상').avoid.includes('연립일차방정식'), true)
+
+/* 🤖 AI 풀이 — 프롬프트·오류 말·하루 시작 (2026-12-07) */
+eq('AI: 모델 이름', AI_MODEL, 'claude-haiku-5-5')
+eq('AI: 하루 한도', AI_DAILY_LIMIT, 30)
+eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
+{
+  const prompt = buildAiSystemPrompt('중1-2')
+  eq('AI 프롬프트: 고른 과정이 들어감', prompt.includes('중1-2'), true)
+  eq('AI 프롬프트: 배운 범위', prompt.includes('일차방정식'), true)
+  eq('AI 프롬프트: 상위 개념 금지', prompt.includes('연립일차방정식'), true)
+  eq('AI 프롬프트: 단계별로', prompt.includes('1단계'), true)
+  eq('AI 프롬프트: 안 보이면 다시 찍기', prompt.includes('다시 찍어'), true)
+  eq('AI 프롬프트: 확인 필요 표시', prompt.includes('확인'), true)
+  eq('AI 프롬프트: 이모지 금지', prompt.includes('이모지는 쓰지 않는다'), true)
+  eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
+}
+eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
+eq('AI 글: 메모 없음', buildAiUserText('초3-1', null), '과정: 초3-1\n위 문제 사진을 보고 풀어 줘.')
+eq('AI 하루 시작: 낮', kstTodayStartIso(Date.UTC(2026, 11, 7, 10, 34)), '2026-12-06T15:00:00.000Z')
+eq('AI 하루 시작: 한국 자정 직후', kstTodayStartIso(Date.UTC(2026, 11, 7, 16, 0)), '2026-12-07T15:00:00.000Z')
+eq('AI 하루 시작: 한국 자정 전', kstTodayStartIso(Date.UTC(2026, 11, 7, 14, 59)), '2026-12-06T15:00:00.000Z')
+eq('AI 오류: 서버 말 우선', aiErrorMessage('busy', '잠시만요'), '잠시만요')
+eq('AI 오류: 만들고 있어요', aiErrorMessage('busy').includes('만들고 있어요'), true)
+eq('AI 오류: 하루 한도(상태만)', aiErrorMessage(undefined, undefined, 429).includes('충분히'), true)
+eq('AI 오류: 사진', aiErrorMessage('photo_type').includes('다시 찍어'), true)
+eq('AI 오류: 준비 중', aiErrorMessage('not_configured').includes('준비 중'), true)
+eq('AI 오류: 모르는 오류', aiErrorMessage('who_knows').includes('다시 시도'), true)
+eq('AI 풀이 다듬기', trimAiAnswer('  가\r\n나  '), '가\n나')
+eq('AI 풀이: 별표 굵게 지움', trimAiAnswer('**답: x = 4**'), '답: x = 4')
+eq('AI 풀이: 별표·제목 기호 지움', stripAiMarkdown('## 1번\n**구하는 것:** x\n__밑줄__'), '1번\n구하는 것: x\n밑줄')
+eq('AI 풀이 최대 길이', trimAiAnswer('가'.repeat(10), 4), '가'.repeat(4))
+eq('AI 풀이 빈 값', trimAiAnswer(null), '')
+
+/* 서버 함수(api/ask-ai.ts)는 다른 모듈을 import 하지 못해 과정 목록을 따로 갖고 있다 —
+ * 앱 쪽 과정 목록과 어긋나면 AI 가 다른 과정으로 풀게 되므로 여기서 대조한다. */
+{
+  const serverSource = readFileSync('api/ask-ai.ts', 'utf8')
+  eq(
+    'AI: 서버와 앱의 과정 목록이 같다',
+    COURSES.filter((course) => !serverSource.includes(`'${course}'`)),
+    [],
+  )
+  eq('AI: 서버가 모델 이름을 쓴다', serverSource.includes(`'${AI_MODEL}'`), true)
+  eq('AI: 서버에 중1 상위 개념 금지가 있다', serverSource.includes('연립일차방정식'), true)
+  eq('AI: 서버에 하루 한도가 있다', serverSource.includes(`DAILY_LIMIT = ${AI_DAILY_LIMIT}`), true)
+  eq('AI: 서버 풀이 길이 제한이 앱과 같다', serverSource.includes(`ANSWER_MAX = ${AI_ANSWER_MAX}`), true)
+  eq('AI: 서버가 사진 다시 찍기 안내', serverSource.includes('다시 찍어'), true)
+  eq('AI: 서버가 이모지 금지', serverSource.includes('이모지는 쓰지 않는다'), true)
+}
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
 void (async () => {

@@ -6,6 +6,7 @@
  * · 표나 버킷이 아직 없으면(마이그레이션 전) 화면이 죽지 않고 안내 문구만 보여 준다.
  */
 import { friendlyError, NOT_CONFIGURED_MESSAGE, type ApiResult } from './api'
+import { aiErrorMessage, AI_THINKING_MESSAGE } from './aiAnswer'
 import { heicToJpeg, isHeicFile } from './heic'
 import { prepareQuestionImage } from './imageCompress'
 import {
@@ -236,6 +237,8 @@ export interface CreateQuestionInput {
   studentId: string
   memo?: string
   file: File
+  /** 학생이 고른 과정 (예: '중1-2') — AI 풀이가 이 범위 안에서만 나가게 한다 */
+  curriculum?: string | null
 }
 
 export async function createQuestion(input: CreateQuestionInput): Promise<ApiResult<StudyQuestion>> {
@@ -270,6 +273,7 @@ export async function createQuestion(input: CreateQuestionInput): Promise<ApiRes
         student_id: input.studentId,
         memo: normalizeMemo(input.memo) || null,
         image_path: path,
+        curriculum: input.curriculum ?? null,
       })
       .select('*')
       .single()
@@ -397,6 +401,61 @@ export async function deleteQuestion(question: StudyQuestion): Promise<ApiResult
 
 /** 질문 사진·답변 사진/동영상의 서명 주소를 한 번에 (목록 화면용) */export const signQuestionImages = (questions: StudyQuestion[]) =>
   signQuestionMedia(questions.flatMap((question) => [question.image_path, question.answer_media_path]))
+
+/* ------------------------------------------------------------------ */
+/* 🤖 AI에게 물어보기 — 서버(api/ask-ai.ts)가 Claude Haiku 5.5 로 풀이 */
+/* ------------------------------------------------------------------ */
+
+/** AI 풀이 한 건 */
+export interface AiAnswerResult {
+  answer: string
+  model: string
+  /** 풀이를 만든 시각 (저장된 것을 그대로 받았으면 그 시각) */
+  answeredAt: string | null
+  /** 이미 만들어 둔 풀이를 받았는지 (API 를 새로 부르지 않음) */
+  cached: boolean
+}
+
+/** AI 풀이가 만들어지기를 기다리는 동안 화면에 보여 준다 */
+export { AI_THINKING_MESSAGE }
+
+/** 서버가 돌려주는 오류 코드를 학생이 읽을 말로 (서버 message 가 있으면 그것을 쓴다) */
+export function describeAiError(code: string, message?: string | null, status?: number): string {
+  return aiErrorMessage(code, message, status)
+}
+
+/**
+ * 🤖 AI에게 물어보기 — 서버에 questionId 를 보내고 풀이를 받는다.
+ * 저장된 풀이가 있으면 서버가 그대로 돌려주므로(캐시) 같은 문제로 과금이 두 번 되지 않는다.
+ */
+export async function askAi(questionId: string, curriculum?: string | null): Promise<ApiResult<AiAnswerResult>> {
+  if (!questionId) return fail('질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.')
+  try {
+    const response = await fetch('/api/ask-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId, curriculum: curriculum ?? undefined }),
+    })
+    const payload = (await response.json().catch(() => null)) as
+      | { ok?: boolean; answer?: string; model?: string; answeredAt?: string | null; cached?: boolean; error?: string; message?: string }
+      | null
+    if (!response.ok || !payload?.ok || !payload.answer) {
+      return fail(describeAiError(payload?.error ?? '', payload?.message, response.status))
+    }
+    return {
+      ok: true,
+      data: {
+        answer: payload.answer,
+        model: payload.model ?? '',
+        answeredAt: payload.answeredAt ?? null,
+        cached: Boolean(payload.cached),
+      },
+    }
+  } catch (error) {
+    console.warn('[sunogong] AI 풀이 요청 실패:', error)
+    return fail('인터넷 연결을 확인하고 다시 시도해 주세요.')
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* 오래된 질문 정리 — 답변 완료 후 7일(기본)이 지난 질문 + 사진·영상  */

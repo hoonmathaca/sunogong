@@ -1,0 +1,624 @@
+/**
+ * 🤖 AI에게 물어보기 — Vercel Serverless Function (POST /api/ask-ai)
+ *
+ *  · 학생이 올린 질문(문제 사진 + 한 줄 메모 + 고른 과정)을 Claude Haiku 5.5 에게 보내
+ *    **고른 과정 범위 안에서만** 단계별 풀이를 한국어로 받아 study_questions.ai_answer 에 저장한다.
+ *  · 한 번 만든 풀이는 DB 에 남겨 두고, 다시 부르면 API 를 다시 부르지 않고 저장된 것을 돌려준다
+ *    (중복 과금 방지). 같은 질문을 동시에 두 번 눌러도 ai_started_at 잠금으로 한 번만 만든다.
+ *
+ *  필요한 Vercel 환경변수 (Production)
+ *    ANTHROPIC_API_KEY        (필수, 비밀) — 브라우저 번들(VITE_*)에는 절대 넣지 않는다
+ *    VITE_SUPABASE_URL        앱과 같은 값
+ *    VITE_SUPABASE_ANON_KEY   앱과 같은 값 (질문 읽기·풀이 저장·사진 서명 주소 만들기)
+ *
+ *  요청  { questionId: uuid, curriculum?: string }
+ *  응답  { ok: true, answer, model, answeredAt, cached } | { ok: false, error, message }
+ *
+ *  ⚠️ 이 파일은 다른 모듈을 import 하지 않는다 — Vercel 은 api/ 의 함수를 파일 단위로만 올려서
+ *  `../src/lib/...` 같은 import 는 실행할 때 찾지 못한다(ERR_MODULE_NOT_FOUND, 2026-12-07 확인).
+ *  그래서 과정 목록·범위·프롬프트를 여기에 함께 둔다. 앱 쪽(src/lib/curriculum.ts·aiAnswer.ts)과
+ *  어긋나지 않았는지는 tools/lib-test.ts 의 「AI: 서버와 앱의 과정 목록이 같다」 검사가 본다.
+ */
+
+/* ------------------------------------------------------------------ */
+/* 과정 목록 · 범위 (src/lib/curriculum.ts 와 같은 내용)                 */
+/* ------------------------------------------------------------------ */
+
+type CourseScope = { knows: string; avoid: string }
+
+const COURSES: string[] = [
+  '초1-1', '초1-2', '초2-1', '초2-2', '초3-1', '초3-2',
+  '초4-1', '초4-2', '초5-1', '초5-2', '초6-1', '초6-2',
+  '중1-1', '중1-2', '중2-1', '중2-2', '중3-1', '중3-2',
+  '공통수학1', '공통수학2', '대수', '미적분1', '미적분2', '확률과 통계', '기하',
+]
+const DEFAULT_COURSE = '중1-2'
+
+function isCourse(value: string | null | undefined): boolean {
+  return COURSES.includes((value ?? '').trim())
+}
+
+const GRADE_SCOPE: Record<string, CourseScope> = {
+  초1: {
+    knows: '100까지의 수, 한 자리 수의 덧셈·뺄셈, 여러 가지 모양, 비교하기, 규칙 찾기, 시계 보기',
+    avoid: '곱셈·나눗셈, 분수·소수, 문자(□, x)를 쓴 식, 방정식, 넓이 공식, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  초2: {
+    knows: '세 자리 수, 두 자리 수의 덧셈·뺄셈, 곱셈구구, 길이 재기, 시간과 달력, 표와 그래프, 규칙 찾기',
+    avoid: '나눗셈, 분수·소수, 문자를 쓴 식, 방정식, 넓이·부피 공식, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  초3: {
+    knows: '곱셈과 나눗셈, 분수와 소수의 기초, 길이·시간, 원, 들이와 무게, 평면도형(직각삼각형·직사각형), 그림그래프',
+    avoid: '문자를 쓴 식, 방정식, 약수·배수, 통분·약분, 다각형의 넓이 공식, 비와 비율, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  초4: {
+    knows: '큰 수, 각도, 곱셈과 나눗셈, 분수의 덧셈·뺄셈, 소수의 덧셈·뺄셈, 삼각형·사각형의 성질, 막대그래프·꺾은선그래프',
+    avoid: '문자를 쓴 식, 방정식, 약수·배수, 다각형의 넓이 공식, 비와 비율, 원주율, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  초5: {
+    knows: '자연수의 혼합 계산, 약수와 배수, 규칙과 대응, 약분과 통분, 분수의 덧셈·뺄셈, 다각형의 넓이, 평균',
+    avoid: '문자를 쓴 식, 방정식, 비례식·비례배분, 원의 넓이, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  초6: {
+    knows: '분수·소수의 나눗셈, 공간과 입체, 비와 비율, 비례식과 비례배분, 원의 넓이, 원기둥·원뿔·구, 자료의 정리',
+    avoid: '문자를 쓴 식, 방정식, 정수·유리수의 사칙계산, 좌표평면, 피타고라스, 삼각비, 함수, 미적분',
+  },
+  중1: {
+    knows: '정수와 유리수의 사칙계산, 문자를 쓴 식과 그 계산, 일차방정식, 좌표평면과 그래프, 기본 도형과 작도, 평면도형의 성질, 입체도형, 자료의 정리',
+    avoid: '연립일차방정식, 일차부등식, 이차방정식, 이차함수, 피타고라스 정리, 삼각비, 도형의 닮음, 확률, 경우의 수 계산, 지수·로그, 삼각함수, 미적분',
+  },
+  중2: {
+    knows: '유리수와 순환소수, 식의 계산, 일차부등식, 연립일차방정식, 일차함수와 그래프, 확률, 삼각형·사각형의 성질, 도형의 닮음',
+    avoid: '이차방정식, 이차함수, 피타고라스 정리, 삼각비, 원의 성질, 통계(대푯값·산포도), 경우의 수 계산, 지수·로그, 삼각함수, 미적분',
+  },
+  중3: {
+    knows: '제곱근과 실수, 다항식의 곱셈과 인수분해, 이차방정식, 이차함수, 피타고라스 정리, 삼각비, 원의 성질, 대푯값과 산포도',
+    avoid: '고등 과정(공통수학1·2, 대수, 미적분, 확률과 통계, 기하)의 개념·공식, 지수·로그, 삼각함수, 수열, 미적분',
+  },
+}
+
+const HIGH_COURSE_SCOPE: Record<string, CourseScope> = {
+  공통수학1: {
+    knows: '다항식의 연산과 인수분해, 이차방정식·이차함수, 여러 가지 방정식·부등식, 경우의 수, 행렬',
+    avoid: '삼각함수, 지수·로그, 수열, 미분, 적분, 이차곡선, 벡터, 공간도형, 확률의 계산·통계적 추정',
+  },
+  공통수학2: {
+    knows: '도형의 방정식(직선·원), 집합과 명제, 함수와 그 그래프, 유리함수·무리함수',
+    avoid: '삼각함수, 지수·로그, 수열, 미분, 적분, 이차곡선, 벡터, 공간도형, 확률의 계산·통계적 추정',
+  },
+  대수: {
+    knows: '지수와 로그, 지수함수·로그함수, 삼각함수와 그 그래프, 등차·등비수열, 수열의 합, 귀납법',
+    avoid: '미분, 적분, 이차곡선, 벡터, 공간도형, 확률의 계산·통계적 추정',
+  },
+  미적분1: {
+    knows: '함수의 극한과 연속, 미분계수·도함수, 여러 가지 미분법, 도함수의 활용, 부정적분·정적분, 정적분의 활용',
+    avoid: '여러 가지 함수(지수·로그·삼각함수)의 미분·적분(미적분2), 이차곡선, 벡터, 공간도형, 통계적 추정',
+  },
+  미적분2: {
+    knows: '지수·로그·삼각함수의 미분과 적분, 여러 가지 적분법, 정적분의 여러 가지 활용',
+    avoid: '이차곡선, 벡터, 공간도형, 확률의 계산·통계적 추정 (다른 과목 개념은 확인이 필요하면 그렇다고 말한다)',
+  },
+  '확률과 통계': {
+    knows: '여러 가지 순열·조합, 이항정리, 확률의 뜻과 덧셈·곱셈 정리, 조건부 확률, 확률분포, 통계적 추정',
+    avoid: '미분, 적분, 이차곡선, 벡터, 공간도형 (다른 과목 개념은 확인이 필요하면 그렇다고 말한다)',
+  },
+  기하: {
+    knows: '이차곡선, 평면벡터, 공간도형과 공간좌표',
+    avoid: '미분, 적분, 확률의 계산·통계적 추정 (다른 과목 개념은 확인이 필요하면 그렇다고 말한다)',
+  },
+}
+
+function gradeOfCourse(course: string): string {
+  const match = /^(초[1-6]|중[1-3])-[12]$/.exec(course.trim())
+  return match ? match[1] : ''
+}
+
+function courseScope(course: string | null | undefined): CourseScope {
+  const value = (course ?? '').trim()
+  if (HIGH_COURSE_SCOPE[value]) return HIGH_COURSE_SCOPE[value]
+  const grade = gradeOfCourse(value)
+  if (grade && GRADE_SCOPE[grade]) return GRADE_SCOPE[grade]
+  return GRADE_SCOPE.중1
+}
+
+/** 풀이 지침 — 고른 과정보다 높은 학년 개념을 쓰지 말고 단계별로 (src/lib/aiAnswer.ts 와 같음) */
+function buildAiSystemPrompt(course: string): string {
+  const scope = courseScope(course)
+  return [
+    `너는 훈수학학원의 학습 도우미 '선오공이'다. 학생이 올린 수학 문제 사진과 한 줄 메모를 보고, 학생이 고른 과정(${course}) 안에서만 단계별 풀이를 쓴다.`,
+    '',
+    `[이 학생이 배운 범위] ${scope.knows}`,
+    `[절대 쓰면 안 되는 것] ${scope.avoid}`,
+    '· 위 범위를 넘는 개념·공식·용어가 필요해 보이면 그 개념을 쓰지 말고, 이 과정 안에서 풀 수 있는 다른 방법을 찾아라.',
+    '· 정말 이 과정만으로는 풀 수 없으면 "이 문제는 ○○ 개념을 배워야 풀 수 있어요. 선생님께 물어보자."라고 짧게 알려라.',
+    '',
+    '[쓰는 법]',
+    '1. 문제에서 구하는 것을 먼저 한 줄로 적는다.',
+    '2. 풀이는 1단계, 2단계 … 로 나누고, 각 단계마다 왜 그렇게 하는지를 학생이 읽는 말로 한 줄 붙인다.',
+    '3. 식은 줄을 바꿔 보기 좋게 쓰고, 답은 마지막에 "답: …"으로 분명히 적는다.',
+    '4. 맨 끝에 "스스로 확인: …" 한 줄로 검산 방법을 알려 준다.',
+    '5. 사진이 흐리거나 문제가 잘 안 보이면 추측해서 풀지 말고, 안 보이는 부분을 말하고 다시 찍어 달라고 한다.',
+    '6. 확실하지 않은 부분은 "여기는 확인이 필요해요"라고 표시한다. (AI 답변은 틀릴 수 있다)',
+    '7. 한국어로, 학생이 바로 읽을 수 있게 쉽게 쓴다. 이모지는 쓰지 않는다. 1,200자 안쪽으로 쓴다.',
+    '8. 별표(**)같은 마크다운 기호나 표는 쓰지 않는다. 단계 이름은 "1단계:"처럼 글자로만 쓴다.',
+  ].join('\n')
+}
+
+function buildAiUserText(course: string, memo: string | null): string {
+  const lines = [`과정: ${course}`]
+  const note = (memo ?? '').replace(/\s+/g, ' ').trim()
+  if (note) lines.push(`학생 메모: ${note}`)
+  lines.push('위 문제 사진을 보고 풀어 줘.')
+  return lines.join('\n')
+}
+
+/** 한국 시간 오늘 0시 (ISO) — 하루 한도 셀 때 쓴다 */
+function kstTodayStartIso(now: number): string {
+  const kst = new Date(now + 9 * 60 * 60 * 1000)
+  const start = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 60 * 60 * 1000
+  return new Date(start).toISOString()
+}
+
+/** 풀이 글 다듬기 — 앞뒤 공백 제거, 별표 마크다운 제거, 최대 길이 자르기 (저장 전) */
+function trimAiAnswer(answer: string | null | undefined, max: number = ANSWER_MAX): string {
+  const text = (answer ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .trim()
+  return text.length > max ? text.slice(0, max) : text
+}
+
+/* Vercel(Node) 런타임 최소 타입 — @types/node 없이도 빌드되도록 직접 적는다 */
+declare const process: { env: Record<string, string | undefined> }
+declare const console: { warn: (...args: unknown[]) => void }
+declare const Buffer: { from: (input: Uint8Array) => { toString: (encoding: string) => string } }
+interface FetchResponse {
+  ok: boolean
+  status: number
+  text: () => Promise<string>
+  json: () => Promise<unknown>
+  arrayBuffer: () => Promise<ArrayBuffer>
+}
+declare const fetch: (
+  input: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<FetchResponse>
+
+/** AI 풀이 모델 (원장님 확정) */
+const AI_MODEL = 'claude-haiku-5-5'
+const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
+const ANTHROPIC_VERSION = '2023-06-01'
+const MAX_TOKENS = 1600
+/** 한 질문의 풀이는 이만큼까지 (DB check 와 같다) */
+const ANSWER_MAX = 8000
+/** 학생 한 명이 하루에 받을 수 있는 AI 풀이 수 */
+const DAILY_LIMIT = 30
+/** 이 시간이 지난 잠금은 풀린 것으로 본다 (응답이 끊겨 잠금이 남았을 때) */
+const CLAIM_STALE_MS = 90 * 1000
+const QUESTION_BUCKET = 'question-images'
+
+interface ApiRequest {
+  method?: string
+  headers: Record<string, string | string[] | undefined>
+  body?: unknown
+}
+
+interface ApiResponse {
+  status: (code: number) => ApiResponse
+  json: (body: unknown) => void
+}
+
+interface QuestionRow {
+  id: string
+  student_id: string
+  memo: string | null
+  image_path: string
+  curriculum: string | null
+  ai_answer: string | null
+  ai_answered_at: string | null
+  ai_started_at: string | null
+}
+
+function env(name: string): string {
+  return (process.env[name] ?? '').trim()
+}
+
+function supabaseConfig(): { url: string; key: string } {
+  return {
+    url: (env('VITE_SUPABASE_URL') || env('SUPABASE_URL')).replace(/\/+$/, ''),
+    key: env('VITE_SUPABASE_ANON_KEY') || env('SUPABASE_ANON_KEY'),
+  }
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
+function readBody(req: ApiRequest): Record<string, unknown> {
+  const body = req.body
+  if (!body) return {}
+  if (typeof body === 'string') {
+    try {
+      const parsed = JSON.parse(body)
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  if (typeof body === 'object') return body as Record<string, unknown>
+  return {}
+}
+
+/* ------------------------------------------------------------------ */
+/* Supabase REST                                                       */
+/* ------------------------------------------------------------------ */
+
+async function rest(
+  path: string,
+  init: { method: string; body?: unknown; prefer?: string },
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const { url, key } = supabaseConfig()
+  const response = await fetch(`${url}/rest/v1/${path}`, {
+    method: init.method,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      ...(init.prefer ? { Prefer: init.prefer } : {}),
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  })
+  const text = await response.text()
+  let data: unknown = null
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = text
+    }
+  }
+  return { ok: response.ok, status: response.status, data }
+}
+
+const QUESTION_FIELDS = 'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at'
+
+async function readQuestion(questionId: string): Promise<QuestionRow | null> {
+  const res = await rest(
+    `study_questions?id=eq.${encodeURIComponent(questionId)}&select=${QUESTION_FIELDS}&limit=1`,
+    { method: 'GET' },
+  )
+  if (!res.ok) throw new Error(`question_read_failed_${res.status}`)
+  const rows = Array.isArray(res.data) ? (res.data as QuestionRow[]) : []
+  return rows[0] ?? null
+}
+
+/** 한국 시간 오늘 0시 (ISO) — 하루 한도 셀 때 쓴다 */
+async function countAiToday(studentId: string): Promise<number> {
+  const since = encodeURIComponent(kstTodayStartIso(Date.now()))
+  const res = await rest(
+    `study_questions?student_id=eq.${encodeURIComponent(studentId)}&ai_answered_at=gte.${since}&select=id&limit=${DAILY_LIMIT + 1}`,
+    { method: 'GET' },
+  )
+  if (!res.ok) return 0
+  return Array.isArray(res.data) ? res.data.length : 0
+}
+
+/**
+ * 이 질문의 AI 풀이를 만들 권한을 잡는다 — 다른 창이 이미 만들고 있으면 null.
+ * (ai_answer 가 아직 없고, 잠금이 없거나 오래된 잠금일 때만 성공)
+ */
+async function claimQuestion(questionId: string, curriculum: string): Promise<QuestionRow | null> {
+  const stale = encodeURIComponent(new Date(Date.now() - CLAIM_STALE_MS).toISOString())
+  const query =
+    `study_questions?id=eq.${encodeURIComponent(questionId)}` +
+    `&ai_answer=is.null` +
+    `&or=(ai_started_at.is.null,ai_started_at.lt.${stale})`
+  const res = await rest(query, {
+    method: 'PATCH',
+    body: { ai_started_at: new Date().toISOString(), curriculum },
+    prefer: 'return=representation',
+  })
+  if (!res.ok) throw new Error(`question_claim_failed_${res.status}`)
+  const rows = Array.isArray(res.data) ? (res.data as QuestionRow[]) : []
+  return rows[0] ?? null
+}
+
+async function releaseClaim(questionId: string): Promise<void> {
+  try {
+    await rest(`study_questions?id=eq.${encodeURIComponent(questionId)}&ai_answer=is.null`, {
+      method: 'PATCH',
+      body: { ai_started_at: null },
+      prefer: 'return=minimal',
+    })
+  } catch {
+    /* 잠금은 시간이 지나면 저절로 풀린다 */
+  }
+}
+
+async function saveAnswer(
+  questionId: string,
+  patch: { ai_answer: string; ai_answered_at: string; ai_model: string; curriculum: string },
+): Promise<void> {
+  const res = await rest(`study_questions?id=eq.${encodeURIComponent(questionId)}`, {
+    method: 'PATCH',
+    body: { ...patch, ai_started_at: null },
+    prefer: 'return=minimal',
+  })
+  if (!res.ok) throw new Error(`question_save_failed_${res.status}`)
+}
+
+/* ------------------------------------------------------------------ */
+/* 문제 사진 — 비공개 버킷의 서명 주소를 서버에서 만들어 바로 받아 온다 */
+/* ------------------------------------------------------------------ */
+
+const SUPPORTED_IMAGE_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+}
+
+async function fetchQuestionImage(
+  imagePath: string,
+): Promise<{ data: string; mediaType: string } | null> {
+  const { url, key } = supabaseConfig()
+  const extension = (imagePath.split('?')[0].split('.').pop() ?? '').toLowerCase()
+  const mediaType = SUPPORTED_IMAGE_TYPES[extension]
+  if (!mediaType) return null
+
+  const signResponse = await fetch(`${url}/storage/v1/object/sign/${QUESTION_BUCKET}/${imagePath}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expiresIn: 300 }),
+  })
+  if (!signResponse.ok) throw new Error(`image_sign_failed_${signResponse.status}`)
+  const signed = (await signResponse.json()) as { signedURL?: string } | null
+  const signedPath = signed?.signedURL
+  if (!signedPath) throw new Error('image_sign_empty')
+
+  const imageResponse = await fetch(`${url}/storage/v1${signedPath}`)
+  if (!imageResponse.ok) throw new Error(`image_download_failed_${imageResponse.status}`)
+  const bytes = new Uint8Array(await imageResponse.arrayBuffer())
+  if (bytes.length === 0) throw new Error('image_empty')
+  return { data: Buffer.from(bytes).toString('base64'), mediaType }
+}
+
+/* ------------------------------------------------------------------ */
+/* 프롬프트 — 위쪽 buildAiSystemPrompt 참고 (고른 과정 안에서만 풀게)   */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Anthropic                                                           */
+/* ------------------------------------------------------------------ */
+
+interface AnthropicResponse {
+  content?: Array<{ type?: string; text?: string }>
+  error?: { type?: string; message?: string }
+}
+
+async function askClaude(input: {
+  apiKey: string
+  system: string
+  userText: string
+  image: { data: string; mediaType: string }
+}): Promise<string> {
+  const response = await fetch(ANTHROPIC_URL, {
+    method: 'POST',
+    headers: {
+      'x-api-key': input.apiKey,
+      'anthropic-version': ANTHROPIC_VERSION,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: MAX_TOKENS,
+      system: input.system,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: input.image.mediaType, data: input.image.data },
+            },
+            { type: 'text', text: input.userText },
+          ],
+        },
+      ],
+    }),
+  })
+  const text = await response.text()
+  let parsed: AnthropicResponse | null = null
+  try {
+    parsed = text ? (JSON.parse(text) as AnthropicResponse) : null
+  } catch {
+    parsed = null
+  }
+  if (!response.ok) {
+    const detail = parsed?.error?.message ?? text.slice(0, 200)
+    throw new Error(`anthropic_${response.status}: ${detail}`)
+  }
+  const answer = (parsed?.content ?? [])
+    .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+    .map((block) => (block.text ?? '').trim())
+    .filter(Boolean)
+    .join('\n\n')
+  return answer.trim()
+}
+
+/* ------------------------------------------------------------------ */
+/* 응답 도우미                                                          */
+/* ------------------------------------------------------------------ */
+
+function fail(res: ApiResponse, status: number, error: string, message: string): void {
+  res.status(status).json({ ok: false, error, message })
+}
+
+const MESSAGES: Record<string, string> = {
+  method_not_allowed: '잘못된 요청이에요.',
+  not_configured: 'AI 기능을 아직 준비 중이에요. 조금 뒤에 다시 시도해 주세요.',
+  invalid_question: '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.',
+  question_not_found: '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.',
+  photo_type: '이 사진은 AI가 읽을 수 없어요. 문제를 다시 찍어 올려 주세요.',
+  photo_missing: '문제 사진을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  busy: '지금 이 문제의 풀이를 만들고 있어요. 조금만 기다려 주세요.',
+  daily_limit: '오늘은 AI 풀이를 충분히 받았어요. 내일 다시 물어보거나 선생님께 올려 주세요.',
+  ai_auth: 'AI 연결 설정에 문제가 있어요. 선생님께 알려 주세요.',
+  ai_rate: 'AI가 잠깐 붐비네요. 1분 뒤 다시 시도해 주세요.',
+  ai_failed: 'AI 풀이를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  ai_empty: 'AI가 풀이를 쓰지 못했어요. 문제를 다시 찍어 올려 주세요.',
+  save_failed: '풀이는 만들었지만 저장하지 못했어요. 다시 시도해 주세요.',
+}
+
+function anthropicErrorMessage(message: string): { error: string; status: number } {
+  if (message.includes('anthropic_401') || message.includes('anthropic_403')) return { error: 'ai_auth', status: 502 }
+  if (message.includes('anthropic_429')) return { error: 'ai_rate', status: 429 }
+  if (message.includes('anthropic_400')) return { error: 'photo_type', status: 400 }
+  if (message.includes('anthropic_413')) return { error: 'photo_type', status: 413 }
+  return { error: 'ai_failed', status: 502 }
+}
+
+/* ------------------------------------------------------------------ */
+/* 핸들러                                                              */
+/* ------------------------------------------------------------------ */
+
+/** 풀이 한 번에 최대 60초 (Vercel Hobby 상한) */
+export const config = { maxDuration: 60 }
+
+export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
+  if (req.method !== 'POST') {
+    fail(res, 405, 'method_not_allowed', MESSAGES.method_not_allowed)
+    return
+  }
+
+  const { url, key } = supabaseConfig()
+  const apiKey = env('ANTHROPIC_API_KEY')
+  if (!url || !key || !apiKey) {
+    fail(res, 503, 'not_configured', MESSAGES.not_configured)
+    return
+  }
+
+  const body = readBody(req)
+  const questionId = String(body.questionId ?? '').trim()
+  if (!isUuid(questionId)) {
+    fail(res, 400, 'invalid_question', MESSAGES.invalid_question)
+    return
+  }
+
+  let claimed = false
+  try {
+    const question = await readQuestion(questionId)
+    if (!question) {
+      fail(res, 404, 'question_not_found', MESSAGES.question_not_found)
+      return
+    }
+
+    /* 이미 만든 풀이가 있으면 그대로 (API 다시 부르지 않는다) */
+    if (question.ai_answer && question.ai_answer.trim()) {
+      res.status(200).json({
+        ok: true,
+        answer: question.ai_answer,
+        model: AI_MODEL,
+        answeredAt: question.ai_answered_at,
+        cached: true,
+      })
+      return
+    }
+
+    /* 요청한 과정 → 질문에 저장된 과정 → 기본 과정 순서로 정한다 */
+    const requested = String(body.curriculum ?? '').trim()
+    const course = isCourse(requested)
+      ? requested
+      : isCourse(question.curriculum)
+        ? (question.curriculum as string)
+        : DEFAULT_COURSE
+
+    const today = await countAiToday(question.student_id)
+    if (today >= DAILY_LIMIT) {
+      fail(res, 429, 'daily_limit', MESSAGES.daily_limit)
+      return
+    }
+
+    const claim = await claimQuestion(questionId, course)
+    if (!claim) {
+      /* 방금 다른 창이 잠갔거나, 그 사이 풀이가 저장됐다 */
+      const fresh = await readQuestion(questionId)
+      if (fresh?.ai_answer && fresh.ai_answer.trim()) {
+        res.status(200).json({
+          ok: true,
+          answer: fresh.ai_answer,
+          model: AI_MODEL,
+          answeredAt: fresh.ai_answered_at,
+          cached: true,
+        })
+        return
+      }
+      fail(res, 409, 'busy', MESSAGES.busy)
+      return
+    }
+    claimed = true
+
+    let image: { data: string; mediaType: string } | null = null
+    try {
+      image = await fetchQuestionImage(question.image_path)
+    } catch (error) {
+      console.warn('[sunogong] 문제 사진을 불러오지 못했습니다:', error)
+      fail(res, 502, 'photo_missing', MESSAGES.photo_missing)
+      return
+    }
+    if (!image) {
+      fail(res, 415, 'photo_type', MESSAGES.photo_type)
+      return
+    }
+
+    let answer = ''
+    try {
+      answer = await askClaude({
+        apiKey,
+        system: buildAiSystemPrompt(course),
+        userText: buildAiUserText(course, question.memo),
+        image,
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.warn('[sunogong] AI 풀이 실패:', message)
+      const mapped = anthropicErrorMessage(message)
+      fail(res, mapped.status, mapped.error, MESSAGES[mapped.error])
+      return
+    }
+
+    if (!answer) {
+      fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
+      return
+    }
+    const saved = trimAiAnswer(answer, ANSWER_MAX)
+    if (!saved) {
+      fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
+      return
+    }
+    const answeredAt = new Date().toISOString()
+
+    try {
+      await saveAnswer(questionId, {
+        ai_answer: saved,
+        ai_answered_at: answeredAt,
+        ai_model: AI_MODEL,
+        curriculum: course,
+      })
+    } catch (error) {
+      console.warn('[sunogong] AI 풀이 저장 실패:', error)
+      fail(res, 500, 'save_failed', MESSAGES.save_failed)
+      return
+    }
+
+    claimed = false
+    res.status(200).json({ ok: true, answer: saved, model: AI_MODEL, answeredAt, cached: false })
+  } catch (error) {
+    console.warn('[sunogong] ask-ai 실패:', error)
+    if (claimed) await releaseClaim(questionId)
+    fail(res, 500, 'ai_failed', MESSAGES.ai_failed)
+  }
+}

@@ -25,6 +25,8 @@ import { CodeEntryScreen } from '../src/student/CodeEntryScreen'
 import { ChooseStudentScreen } from '../src/student/ChooseStudentScreen'
 import { HomeworkPhotoPicker } from '../src/student/HomeworkPhotoPicker'
 import { QuestionAskForm } from '../src/student/QuestionAskForm'
+import { AiAnswerBlock } from '../src/student/AiAnswerBlock'
+import { CoursePicker } from '../src/student/CoursePicker'
 import { QuestionBoardScreen } from '../src/student/QuestionBoardScreen'
 import { QuestionRoomDetailView, QuestionRoomScreen } from '../src/student/QuestionRoomScreen'
 import { StudentHomeScreen } from '../src/student/StudentHomeScreen'
@@ -666,7 +668,54 @@ const cases: [string, () => JSX.Element][] = [
       />
     ),
   ],
-  ['QuestionAskForm', () => <QuestionAskForm studentId={student.id} />],
+  ['QuestionAskForm', () => <QuestionAskForm studentId={student.id} grade={student.grade} />],
+  ['CoursePicker(중1-2)', () => <CoursePicker value="중1-2" onChange={() => {}} />],
+  [
+    'AiAnswerBlock(풀이 받음)',
+    () => (
+      <AiAnswerBlock
+        question={{
+          id: 'ai-1',
+          student_id: student.id,
+          memo: '3번에서 막혔어요',
+          image_path: 'verify/ai.jpg',
+          answer: null,
+          answer_media_path: null,
+          answered_at: null,
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-07T10:00:00Z',
+          updated_at: '2026-12-07T10:00:00Z',
+          curriculum: '중1-2',
+          ai_answer: '1단계. 양변에서 3을 뺍니다.\n2단계. 2로 나눕니다.\n답: x = 4',
+          ai_answered_at: '2026-12-07T10:02:00Z',
+          ai_model: 'claude-haiku-5-5',
+        }}
+      />
+    ),
+  ],
+  [
+    'AiAnswerBlock(아직 안 물어봄)',
+    () => (
+      <AiAnswerBlock
+        question={{
+          id: 'ai-2',
+          student_id: student.id,
+          memo: null,
+          image_path: 'verify/ai2.jpg',
+          answer: null,
+          answer_media_path: null,
+          answered_at: null,
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-07T10:00:00Z',
+          updated_at: '2026-12-07T10:00:00Z',
+          curriculum: '초3-1',
+        }}
+        course="초3-1"
+      />
+    ),
+  ],
   [
     'LiveKintounStrip(세션 있음)',
     () => <LiveKintounStrip studentId={student.id} sessionId="run-homework" sessionStatus="running" />,
@@ -915,6 +964,33 @@ for (const [name, ok] of checks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }
 for (const [name, ok] of questionChecks) {
+  if (!ok) failed += 1
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
+}
+
+/* 과정 선택 + 🤖 AI 풀이 (2026-12-07) */
+const coursePickerHtml = rendered['CoursePicker(중1-2)'] ?? ''
+const aiDoneHtml = rendered['AiAnswerBlock(풀이 받음)'] ?? ''
+const aiAskHtml = rendered['AiAnswerBlock(아직 안 물어봄)'] ?? ''
+const aiChecks: [string, boolean][] = [
+  ['AI: 질문 폼에 과정 고르기', askHtml.includes('어떤 과정 문제인가요?') && askHtml.includes('data-course-picker')],
+  ['AI: 학년(초1) 기본 과정이 골라져 있음', askHtml.includes('data-course-selected="초1-2"')],
+  ['AI: 과정 탭 초·중·고', askHtml.includes('data-course-tab="elementary"') && askHtml.includes('data-course-tab="high"')],
+  ['AI: 과정 칩(초등)', askHtml.includes('data-course-chip="초1-1"') && askHtml.includes('data-course-chip="초6-2"')],
+  ['AI: 질문 폼에 AI 안내 문구', askHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
+  ['AI: 질문 폼에 AI에게 물어보기 안내', askHtml.includes('AI에게 물어보기')],
+  ['AI: 과정 고르기 제목·고른 과정 배지', coursePickerHtml.includes('어떤 과정 문제인가요?') && coursePickerHtml.includes('data-course-selected="중1-2"')],
+  ['AI: 과정 고르기 중등 칩', coursePickerHtml.includes('data-course-chip="중1-1"') && coursePickerHtml.includes('data-course-chip="중3-2"')],
+  ['AI: 선행 기본 안내', coursePickerHtml.includes('선행·복습')],
+  ['AI: 버튼(아직 안 물어봄)', aiAskHtml.includes('data-ai-ask="ai-2"') && aiAskHtml.includes('🤖 AI에게 물어보기')],
+  ['AI: 버튼 아래 고른 과정·안내', aiAskHtml.includes('초3-1 과정 안에서') && aiAskHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
+  ['AI: 이미 받은 풀이 제목', aiDoneHtml.includes('AI 선오공이의 풀이') && aiDoneHtml.includes('data-ai-answer="ai-1"')],
+  ['AI: 풀이 본문 그대로', aiDoneHtml.includes('1단계. 양변에서 3을 뺍니다.') && aiDoneHtml.includes('답: x = 4')],
+  ['AI: 풀이 밑에 꼭 안내 문구', aiDoneHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
+  ['AI: 풀이가 있으면 버튼 없음', !aiDoneHtml.includes('data-ai-ask')],
+  ['AI: 풀이가 없으면 안내 없음', !aiAskHtml.includes('data-ai-answer')],
+]
+for (const [name, ok] of aiChecks) {
   if (!ok) failed += 1
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }
