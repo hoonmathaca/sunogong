@@ -1377,7 +1377,7 @@ eq(
 )
 eq('질문방 AI: 과정 배지', [roomCourse(aiOnlyQuestion), roomCourse({ curriculum: '' }), roomCourse({ curriculum: null })], ['중2-2', '', ''])
 eq('질문방 AI: 상세 머리말', roomDetailSubtitle(aiOnlyQuestion), 'AI 풀이 · 12월 7일')
-eq('질문방 AI: 확인된 글 머리말', roomDetailSubtitle(adoptedQuestion), '선생님 설명 · 12월 7일')
+eq('질문방 AI: 확인된 글 머리말도 AI 풀이', roomDetailSubtitle(adoptedQuestion), 'AI 풀이 · 12월 7일')
 eq('질문방 AI: 관리자 배지(AI 만 공개)', roomBadgeText(aiOnlyQuestion), '공개중 · 2-2 도형 16번')
 eq('질문방 AI: 관리자 배지(AI 만 있고 가림)', roomBadgeText({ ...aiOnlyQuestion, room_published: false }), '공개 안 함')
 eq('질문방 AI: 답변 시각은 AI 시각으로', roomAnsweredAtText(aiOnlyQuestion), '12월 7일 (월) 21:20')

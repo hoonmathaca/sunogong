@@ -1037,7 +1037,7 @@ const checks: [string, boolean][] = [
   ['질문방 AI: 과정 배지', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('data-room-course="중2-2"')],
   ['질문방 AI: 상세 머리말 AI 풀이', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('AI 풀이 · 12월 7일')],
   ['질문방 AI: 확인된 글도 AI 표시', (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('data-room-ai="detail"') && (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('AI가 쓴 풀이를 선생님이 확인해서 올렸어')],
-  ['질문방 AI: 확인된 글 머리말은 선생님 설명', (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('선생님 설명 · 12월 7일')],
+  ['질문방 AI: 확인된 글 머리말도 AI 풀이', (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('AI 풀이 · 12월 7일')],
   ['질문방 AI: AI 글에도 질문자 이름 없음', !(rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('이지빈') && !(rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('이지빈')],
   ['PC 안내: 스마트폰·태블릿에서만 안내', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('스마트폰 또는 태블릿에서만')],
   ['PC 안내: 관리자 페이지 링크', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('href="/admin"')],

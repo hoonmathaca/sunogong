@@ -201,12 +201,12 @@ export function roomBadgeText(question: StudyQuestion): string | null {
   return '공개 안 함'
 }
 
-/** 상세 머리말의 '선생님 설명 · 12월 1일' (AI 풀이만 있으면 'AI 풀이 · 12월 1일') */
+/** 상세 머리말의 '선생님 설명 · 12월 1일' (AI 가 쓴 글이면 'AI 풀이 · 12월 1일') */
 export function roomDetailSubtitle(question: StudyQuestion): string {
   const date = formatRoomDate(
     question.answered_at ?? question.ai_answered_at ?? question.room_published_at ?? question.created_at,
   )
-  const who = roomAnswerIsAi(question) && !roomAnswerIsAiConfirmed(question) ? 'AI 풀이' : '선생님 설명'
+  const who = roomAnswerIsAi(question) ? 'AI 풀이' : '선생님 설명'
   return date ? `${who} · ${date}` : who
 }
 
