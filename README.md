@@ -1494,12 +1494,12 @@ select public.cleanup_stale_study_sessions();
 ### 36-4. 검증 (2026-12-07, 커밋 `bb66344`)
 - `npm run typecheck` · `npm run build` 통과. 단위 **879건**(+13 — 완료 가능 조건 6·답변 한도=AI 한도·서버 4,096/stop_reason/이어쓰기/저장 안 함/끊지 않기 지침), 화면 스모크 **334건**(+7 — 관리자 칸 기본 펼침·끝까지 보임·접기 버튼·완료된 풀이 중복 없음).
 - 실서비스 `https://sunogong.vercel.app`(새 번들 `index-BLsFxYQV.js`, 360×780 학생 / 1024×900 관리자) — 새 점검 `node tools/check-ai-complete.mjs` **44건 전부 통과**:
-  1. 중2 학생(기본 과정 중2-2)이 **사다리꼴 EF 문제**(`tools/fixtures/ai-geometry.png`)로 질문 → 🤖 풀이가 **15초**에 나오고 `답: 4 cm`·`스스로 확인:`까지 **완결**(542~637자, 끊긴 표시 없음) · 화면 글자 수 = DB 길이
-  2. 관리자 카드: AI 칸 **기본 펼침**(`data-ai-expanded=on`)·`data-ai-chars` = DB 길이·**전문 594자 그대로**·`line-clamp` 없음·긴 글은 스크롤(client 420 / scroll 507, overflow auto)
-  3. 「✅ AI 답변으로 완료」 → 확인 창(제목·전문·질문방 미공개 안내) → `답변 완료` → DB `answered_at`·`answer = ai_answer`(637자)·`answered_by=선오공이`·`room_published=false`, 카드 「답변 완료」·버튼 사라짐
+  1. 중2 학생(기본 과정 중2-2)이 **사다리꼴 EF 문제**(`tools/fixtures/ai-geometry.png`)로 질문 → 🤖 풀이가 **15~20초**에 나오고 `답: 4 cm`·`스스로 확인:`까지 **완결**(542~753자, 끊긴 표시 없음) · 화면 글자 수 = DB 길이
+  2. 관리자 카드: AI 칸 **기본 펼침**(`data-ai-expanded=on`)·`data-ai-chars` = DB 길이·**전문 594~753자 그대로**·`line-clamp` 없음·긴 글은 스크롤(client 420 / scroll 507, overflow auto)
+  3. 「✅ AI 답변으로 완료」 → 확인 창(제목·전문·질문방 미공개 안내) → `답변 완료` → DB `answered_at`·`answer = ai_answer`(594~753자)·`answered_by=선오공이`·`room_published=false`, 카드 「답변 완료」·버튼 사라짐
   4. 학생 화면: 「답변 완료」 배지·선생님 답변에 AI 전문·**AI 칸 중복 없음**·확인 문구 1개, 360px 가로 넘침 없음
   5. DB 한도: 3,000자 답변 저장 성공, 8,001자는 여전히 제약 위반
-  6. **긴 풀이 스트레스**(문제 3개, `tools/fixtures/ai-geometry-long.png`, API 직접 호출): **1,042자**를 15초에 끝까지(답·스스로 확인까지, 끊김 없음), DB 저장 값과 동일 — 예전 1,600토큰 한도에서 끊기던 상황
+  6. **긴 풀이 스트레스**(문제 3개, `tools/fixtures/ai-geometry-long.png`, API 직접 호출): **1,042~1,253자**를 15~16초에 끝까지(답·스스로 확인까지, 끊김 없음), DB 저장 값과 동일 — 예전 1,600토큰 한도에서 끊기던 상황
   7. 검증용 학생·질문·사진 **0건** 정리 확인
 - 이어쓰기 로직은 **가짜 응답으로 따로 확인**했다 — `node tools/check-ask-ai.mjs` **12건 전부 통과**: 1차 응답을 `stop_reason=max_tokens` 로 끊으면 2차 호출에 **1차 글이 assistant prefill 로 그대로 실리고**(`max_tokens` 4,096), 두 응답을 이어 붙인 글이 저장/응답된다. 두 번 다 끊기면 **저장하지 않고** `ai_truncated`·잠금 해제. (실행 방법은 스크립트 맨 위 주석 참고 — `api/ask-ai.ts` 를 `.tmp/api` 로 먼저 굽는다)
 - 스크린샷: `downloads/sunogong-ai-admin-full-1024.png`(전문 보임+완료 버튼) · `downloads/sunogong-ai-complete-confirm-1024.png`(확인 창) · `downloads/sunogong-ai-complete-admin-1024.png`(답변 완료) · `downloads/sunogong-ai-complete-student-360.png` · `downloads/sunogong-ai-complete-student-answered-360.png`(학생 답변 완료)
