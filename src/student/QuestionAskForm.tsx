@@ -20,6 +20,8 @@ interface QuestionAskFormProps {
   onSubmitted?: (question: StudyQuestion) => void
   /** 올린 자리에서 AI 풀이를 받았을 때 — 아래 질문 카드도 같이 갱신한다 */
   onAiAnswered?: (questionId: string, answer: string, answeredAt: string | null) => void
+  /** 올린 자리에서 이해 여부를 골랐을 때 — 아래 질문 카드 배지도 같이 바꾼다 (2026-12-08) */
+  onFeedbackChanged?: (questionId: string, feedback: 'understood' | 'still_confused', at: string | null) => void
   /** 올리는 중인지 (타이머 화면에서 창을 닫지 않게) */
   onBusyChange?: (busy: boolean) => void
   compact?: boolean
@@ -43,6 +45,7 @@ export function QuestionAskForm({
   grade = null,
   onSubmitted,
   onAiAnswered,
+  onFeedbackChanged,
   onBusyChange,
   compact = false,
 }: QuestionAskFormProps): JSX.Element {
@@ -275,6 +278,12 @@ export function QuestionAskForm({
                 prev && prev.id === questionId ? { ...prev, ai_answer: answer, ai_answered_at: answeredAt } : prev,
               )
               onAiAnswered?.(questionId, answer, answeredAt)
+            }}
+            onFeedbackChange={(questionId, feedback, at) => {
+              setPosted((prev) =>
+                prev && prev.id === questionId ? { ...prev, ai_feedback: feedback, ai_feedback_at: at } : prev,
+              )
+              onFeedbackChanged?.(questionId, feedback, at)
             }}
           />
           <p className="px-1 pb-0.5 text-[10.5px] font-semibold leading-snug text-navy/45">

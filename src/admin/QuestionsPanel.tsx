@@ -9,24 +9,30 @@ import {
   ANSWER_MEDIA_ACCEPT,
   answerStateLabel,
   canCompleteWithAi,
+  countAiUnderstood,
+  countNeedsTeacher,
   countUnanswered,
   filterQuestions,
   formatQuestionTime,
+  isAiUnderstood,
   isAnswered,
   mediaKindFromPath,
   mediaKindOfFile,
   mergeQuestion,
+  needsTeacherAnswer,
   normalizeAnswer,
   parseAutoCleanup,
   QUESTION_ANSWER_MAX,
   QUESTION_FILTER_LABEL,
   QUESTION_RETENTION_DAYS,
+  questionStateOf,
   questionStudent,
   retentionLabel,
   sortQuestionsForAdmin,
   validateAnswerMedia,
   type MediaKind,
   type QuestionFilter,
+  type QuestionState,
 } from '../lib/questionBoard'
 import {
   ROOM_TITLE_FALLBACK_HINT,
@@ -47,6 +53,25 @@ const STORAGE_KEY = 'sunogong.questions-auto-cleanup'
 /** 자동 정리를 너무 자주 하지 않게 (같은 페이지에서 질문함을 오갈 때) */
 const AUTO_CLEANUP_MIN_GAP_MS = 10 * 60 * 1000
 let lastAutoCleanupMs = 0
+
+/** 답변 대기 안에서 「🙋 선생님 확인」·「😊 AI 이해」만 골라 보는 칸 (2026-12-08) */
+type WaitingScope = 'all' | 'needs' | 'understood'
+
+/** 카드 위쪽 상태 배지 색 */
+const QUESTION_STATE_BADGE: Record<QuestionState, string> = {
+  answered: 'bg-[#EDE4FF] text-[#4A28A0]',
+  needs_teacher: 'bg-[#E0453E] text-white',
+  ai_understood: 'bg-[#E8F7ED] text-[#17804A]',
+  waiting: 'bg-red-50 text-red-500',
+}
+
+/** 카드 상태 배지 글자 (관리자) */
+const QUESTION_STATE_BADGE_LABEL: Record<QuestionState, string> = {
+  answered: '답변 완료',
+  needs_teacher: '🙋 선생님 확인 필요',
+  ai_understood: '😊 AI 이해',
+  waiting: '답변 대기',
+}
 
 function readAutoCleanup(): boolean {
   try {
@@ -80,6 +105,8 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<QuestionFilter>('waiting')
+  /** 답변 대기 안에서 🙋 선생님 확인 / 😊 AI 이해만 보기 (2026-12-08) */
+  const [waitingScope, setWaitingScope] = useState<WaitingScope>('all')
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null)
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorBusy, setEditorBusy] = useState(false)
@@ -383,7 +410,14 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
 
   const waiting = useMemo(() => questions.filter((question) => !isAnswered(question)).length, [questions])
   const answered = questions.length - waiting
-  const visible = useMemo(() => filterQuestions(questions, filter), [questions, filter])
+  /* 🙋 선생님 확인이 필요한 질문 / 😊 AI 풀이로 이해됐다고 표시한 질문 (2026-12-08) */
+  const needsTeacher = useMemo(() => countNeedsTeacher(questions), [questions])
+  const aiUnderstood = useMemo(() => countAiUnderstood(questions), [questions])
+  const visible = useMemo(() => {
+    const base = filterQuestions(questions, filter)
+    if (filter !== 'waiting' || waitingScope === 'all') return base
+    return base.filter((question) => (waitingScope === 'needs' ? needsTeacherAnswer(question) : isAiUnderstood(question)))
+  }, [questions, filter, waitingScope])
 
   const editorExistingMediaUrl = editor?.question.answer_media_path
     ? urls[editor.question.answer_media_path]
@@ -405,7 +439,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
 
       <AdminSection
         title="선오공에게 온 질문"
-        description="학생이 올린 문제 사진에 선오공이(선생님)가 답합니다. 답변에는 해설지 사진이나 훈노트 영상(50MB 이하)을 붙일 수 있고, 「친구들의 질문방」 제목을 붙여 공개하면 다른 학생들도 제목으로 찾아볼 수 있어요."
+        description="학생이 올린 문제 사진에 선오공이(선생님)가 답합니다. 답변에는 해설지 사진이나 훈노트 영상(50MB 이하)을 붙일 수 있고, 「친구들의 질문방」 제목을 붙여 공개하면 다른 학생들도 제목으로 찾아볼 수 있어요. 학생이 AI 풀이를 보고 「🙋 그래도 모르겠어요」를 누른 질문은 카드 맨 위에 붉은 표시로 올라와요(선생님 확인 필요)."
         actions={
           <button type="button" className="btn-ghost border border-blue-line text-[12px]" onClick={() => void load()}>
             새로고침
@@ -475,10 +509,47 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                 }`}
               >
                 {QUESTION_FILTER_LABEL[key]} <span className="tabular">{count}</span>
+                {key === 'waiting' && needsTeacher > 0 ? (
+                  <span
+                    data-admin-needs-teacher={needsTeacher}
+                    className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular ${
+                      filter === 'waiting' ? 'bg-white/20 text-white' : 'bg-[#E0453E] text-white'
+                    }`}
+                  >
+                    🙋 {needsTeacher}
+                  </span>
+                ) : null}
               </button>
             )
           })}
         </div>
+
+        {/* 답변 대기 안에서 「🙋 선생님 확인」만 골라 보기 (2026-12-08) */}
+        {filter === 'waiting' && (needsTeacher > 0 || aiUnderstood > 0) ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-admin-waiting-scope="true">
+            <span className="text-[10.5px] font-semibold text-navy/40">AI 이해 표시</span>
+            {([
+              ['all', `전체 ${waiting}`],
+              ['needs', `🙋 선생님 확인 ${needsTeacher}`],
+              ['understood', `😊 AI 이해 ${aiUnderstood}`],
+            ] as [WaitingScope, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                data-admin-waiting-scope-chip={key}
+                onClick={() => setWaitingScope(key)}
+                aria-pressed={waitingScope === key}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  waitingScope === key
+                    ? 'border border-navy/20 bg-white text-navy shadow-sm'
+                    : 'bg-blue-soft/50 text-navy/50 hover:bg-blue-soft'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="mt-2">
           <DragonballSendBar
@@ -505,7 +576,15 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
           <div className="mt-3">
             <EmptyBlock
               message={
-                filter === 'waiting' ? '답변을 기다리는 질문이 없어요.' : filter === 'answered' ? '답변한 질문이 없어요.' : '아직 온 질문이 없어요.'
+                filter === 'waiting'
+                  ? waitingScope === 'needs'
+                    ? '「그래도 모르겠어요」를 누른 질문이 없어요. AI 풀이로 다 이해됐나 봐요!'
+                    : waitingScope === 'understood'
+                      ? '「이해가 됐어요」를 표시한 질문이 없어요.'
+                      : '답변을 기다리는 질문이 없어요.'
+                  : filter === 'answered'
+                    ? '답변한 질문이 없어요.'
+                    : '아직 온 질문이 없어요.'
               }
             />
           </div>
@@ -514,6 +593,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
             {visible.map((question) => {
               const student = questionStudent(question)
               const answeredNow = isAnswered(question)
+              const state = questionStateOf(question)
               const photoUrl = urls[question.image_path]
               const answerMediaUrl = question.answer_media_path ? urls[question.answer_media_path] : undefined
               const answerMediaKind = mediaKindFromPath(question.answer_media_path)
@@ -538,13 +618,29 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        answeredNow ? 'bg-[#EDE4FF] text-[#4A28A0]' : 'bg-red-50 text-red-500'
-                      }`}
+                      data-admin-question-state={state}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${QUESTION_STATE_BADGE[state]}`}
                     >
-                      {answerStateLabel(question)}
+                      {answeredNow ? answerStateLabel(question) : QUESTION_STATE_BADGE_LABEL[state]}
                     </span>
                   </div>
+
+                  {/* 학생이 「🙋 그래도 모르겠어요」를 눌렀거나 「😊 이해됐어요」를 눌렀을 때 — 카드 맨 위에 바로 보이게 */}
+                  {state === 'needs_teacher' ? (
+                    <div
+                      data-admin-question-flag="needs-teacher"
+                      className="mx-3.5 mt-2 flex items-center gap-1.5 rounded-xl bg-[#FFF1EF] px-2.5 py-1.5 text-[11px] font-bold leading-snug text-[#B23A34] ring-1 ring-[#E0453E]/20"
+                    >
+                      🙋 그래도 모르겠어요 · 선생님 확인 필요
+                    </div>
+                  ) : state === 'ai_understood' ? (
+                    <div
+                      data-admin-question-flag="ai-understood"
+                      className="mx-3.5 mt-2 flex items-center gap-1.5 rounded-xl bg-[#F4FBF6] px-2.5 py-1.5 text-[11px] font-bold leading-snug text-[#17804A] ring-1 ring-[#1F9D55]/20"
+                    >
+                      😊 AI 풀이로 이해됨 · 답변을 기다리지 않아도 돼요
+                    </div>
+                  ) : null}
                   {roomBadgeText(question) ? (
                     <div className="mt-1 flex px-3.5">
                       <span

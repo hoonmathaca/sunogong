@@ -88,6 +88,14 @@ import {
   inAppCameraSupported,
 } from '../src/lib/camera'
 import {
+  AI_FEEDBACK_CONFUSED_LABEL,
+  AI_FEEDBACK_CONFUSED_NOTICE,
+  AI_FEEDBACK_SWITCH_TO_CONFUSED,
+  AI_FEEDBACK_SWITCH_TO_UNDERSTOOD,
+  AI_FEEDBACK_UNDERSTOOD_LABEL,
+  AI_FEEDBACK_UNDERSTOOD_NOTICE,
+  AI_FEEDBACK_VALUES,
+  aiFeedbackOf,
   ANSWER_BANNER_ACTION,
   ANSWER_BANNER_CONFIRM,
   ANSWER_BANNER_TITLE,
@@ -97,12 +105,18 @@ import {
   answerMediaPath,
   answerStateLabel,
   canCompleteWithAi,
+  canGiveAiFeedback,
   cleanupCutoffIso,
+  countAiUnderstood,
+  countNeedsTeacher,
+  countPlainWaiting,
   countUnanswered,
   countUnreadAnswers,
   filterQuestions,
   fitInside,
   formatQuestionTime,
+  hasAiAnswer,
+  isAiUnderstood,
   isAnswered,
   isCleanupTarget,
   isUnreadAnswer,
@@ -111,12 +125,17 @@ import {
   mediaKindFromPath,
   mediaKindOfFile,
   mergeQuestion,
+  needsTeacherAnswer,
   normalizeAnswer,
   normalizeMemo,
   parseAutoCleanup,
   QUESTION_ANSWER_MAX,
   QUESTION_MEMO_MAX,
+  QUESTION_STATE_ADMIN_LABEL,
+  QUESTION_STATE_LABEL,
   questionImagePath,
+  questionStateLabel,
+  questionStateOf,
   questionStudent,
   sortQuestionsForAdmin,
   validateAnswerMedia,
@@ -1275,6 +1294,92 @@ eq(
   ['new-waiting', 'old', 'new-answered'],
 )
 
+/* AI 풀이를 읽은 학생의 반응 — 😊 이해가 됐어요 / 🤔 그래도 모르겠어요 (2026-12-08) */
+const aiAsked: StudyQuestion = {
+  ...questionBase,
+  id: 'fb-asked',
+  ai_answer: '1단계. 양변에서 3을 뺍니다.\n답: x = 4',
+  ai_answered_at: '2026-11-20T05:30:00Z',
+}
+const aiUnderstood: StudyQuestion = {
+  ...aiAsked,
+  id: 'fb-understood',
+  ai_feedback: 'understood',
+  ai_feedback_at: '2026-11-20T05:40:00Z',
+}
+const aiConfused: StudyQuestion = {
+  ...aiAsked,
+  id: 'fb-confused',
+  ai_feedback: 'still_confused',
+  ai_feedback_at: '2026-11-20T05:45:00Z',
+}
+const aiConfusedButAnswered: StudyQuestion = { ...answeredQuestion, id: 'fb-answered', ai_feedback: 'still_confused' }
+const aiBogus: StudyQuestion = { ...aiAsked, id: 'fb-bogus', ai_feedback: 'maybe' as unknown as 'understood' }
+
+eq('AI 반응: 허용 값 두 개(DB check 와 같음)', AI_FEEDBACK_VALUES, ['understood', 'still_confused'])
+eq(
+  'AI 반응: 저장된 값 읽기',
+  [aiFeedbackOf(aiAsked), aiFeedbackOf(aiUnderstood), aiFeedbackOf(aiConfused), aiFeedbackOf(aiBogus), aiFeedbackOf(questionBase)],
+  [null, 'understood', 'still_confused', null, null],
+)
+eq('AI 반응: 풀이 유무', [hasAiAnswer(aiAsked), hasAiAnswer(questionBase), hasAiAnswer({ ...aiAsked, ai_answer: '  ' })], [true, false, false])
+eq(
+  'AI 반응: 고를 수 있는 조건(풀이 있고 선생님 답변 전)',
+  [canGiveAiFeedback(aiAsked), canGiveAiFeedback(aiUnderstood), canGiveAiFeedback(questionBase), canGiveAiFeedback(aiConfusedButAnswered)],
+  [true, true, false, false],
+)
+eq('AI 반응: 선생님 확인 필요', [needsTeacherAnswer(aiConfused), needsTeacherAnswer(aiConfusedButAnswered), needsTeacherAnswer(aiAsked)], [true, false, false])
+eq('AI 반응: AI 이해 완료', [isAiUnderstood(aiUnderstood), isAiUnderstood(aiConfused), isAiUnderstood(aiAsked)], [true, false, false])
+eq(
+  'AI 반응: 카드 상태 네 가지',
+  [questionStateOf(aiConfused), questionStateOf(aiAsked), questionStateOf(aiUnderstood), questionStateOf(aiConfusedButAnswered)],
+  ['needs_teacher', 'waiting', 'ai_understood', 'answered'],
+)
+eq(
+  'AI 반응: 상태 글자(학생 카드)',
+  [questionStateLabel(aiConfused), questionStateLabel(aiAsked), questionStateLabel(aiUnderstood), questionStateLabel(answeredQuestion)],
+  ['🙋 선생님 확인 중', '답변 대기', '😊 AI 이해 완료', '답변 완료'],
+)
+eq(
+  'AI 반응: 상태 글자(관리자 카드)',
+  [QUESTION_STATE_ADMIN_LABEL.needs_teacher, QUESTION_STATE_ADMIN_LABEL.ai_understood, QUESTION_STATE_LABEL.waiting],
+  ['🙋 그래도 모르겠어요 · 선생님 확인 필요', '😊 AI 풀이로 이해됨', '답변 대기'],
+)
+eq(
+  'AI 반응: 학생에게 보이는 버튼·안내 문구',
+  [AI_FEEDBACK_UNDERSTOOD_LABEL, AI_FEEDBACK_CONFUSED_LABEL, AI_FEEDBACK_UNDERSTOOD_NOTICE, AI_FEEDBACK_CONFUSED_NOTICE, AI_FEEDBACK_SWITCH_TO_CONFUSED, AI_FEEDBACK_SWITCH_TO_UNDERSTOOD],
+  [
+    '😊 이해가 됐어요',
+    '🤔 그래도 모르겠어요',
+    '😊 이해됐어요! 선생님 답변을 기다리지 않아도 돼요.',
+    '🙋 선생님께 다시 물어봤어요. 선생님이 확인하고 답해 주실 거예요.',
+    '그래도 모르겠어요로 바꾸기',
+    '이해됐어요로 바꾸기',
+  ],
+)
+const feedbackList = [aiUnderstood, aiConfused, aiAsked, aiConfusedButAnswered, questionBase]
+eq('AI 반응: 선생님 확인 필요 수', countNeedsTeacher(feedbackList), 1)
+eq('AI 반응: AI 이해 완료 수', countAiUnderstood(feedbackList), 1)
+eq('AI 반응: 표시 없는 대기 수', countPlainWaiting(feedbackList), 2)
+eq(
+  'AI 반응: 관리자 정렬(🙋 확인 필요 → 표시 없음 → 😊 AI 이해 → 답변 완료)',
+  sortQuestionsForAdmin([
+    { ...aiUnderstood, created_at: '2026-11-20T12:00:00Z' },
+    { ...aiConfusedButAnswered, created_at: '2026-11-20T13:00:00Z' },
+    { ...aiConfused, created_at: '2026-11-20T09:00:00Z' },
+    { ...aiAsked, created_at: '2026-11-20T11:00:00Z' },
+  ]).map((q) => q.id),
+  ['fb-confused', 'fb-asked', 'fb-understood', 'fb-answered'],
+)
+eq(
+  'AI 반응: 같은 순위면 최근 질문이 먼저',
+  sortQuestionsForAdmin([
+    { ...aiConfused, id: 'c-old', created_at: '2026-11-20T08:00:00Z' },
+    { ...aiConfused, id: 'c-new', created_at: '2026-11-20T10:00:00Z' },
+  ]).map((q) => q.id),
+  ['c-new', 'c-old'],
+)
+
 eq('질문: 메모 정리(줄바꿈·공백)', normalizeMemo('  3번\n\n에서   막혔어요 '), '3번 에서 막혔어요')
 eq('질문: 메모 최대 길이', normalizeMemo('가'.repeat(QUESTION_MEMO_MAX + 20)).length, QUESTION_MEMO_MAX)
 eq('질문: 답변은 줄바꿈 유지', normalizeAnswer('  첫 줄\r\n둘째 줄  '), '첫 줄\n둘째 줄')
@@ -2408,7 +2513,9 @@ eq('AI 범위 2022: 중3-2 에 대푯값이 있음', courseScope('중3-2').knows
 eq('AI 범위 2022: 중3-2 는 대푯값과 산포도·상자그림·삼각비', ['대푯값과 산포도', '상자그림', '삼각비', '원의 성질'].filter((word) => !courseScope('중3-2').knows.includes(word)), [])
 eq('AI 범위 2022: 중3-1 은 이차방정식·피타고라스를 배움(누적)', ['이차방정식', '피타고라스 정리'].filter((word) => !courseScope('중3-1').knows.includes(word)), [])
 eq('AI 범위 2022: 초5-2 단원', ['수의 범위와 어림하기', '합동과 대칭', '평균과 가능성'].filter((word) => !courseScope('초5-2').knows.includes(word)), [])
-eq('AI 범위 2022: 초6-2 단원', ['원기둥·원뿔·구', '비례식과 비례배분', '원주율'].filter((word) => !courseScope('초6-2').knows.includes(word)), [])
+eq('AI 범위 2022: 초6-2 단원(원장님 표)', ['원기둥·원뿔·구', '비례식과 비례배분', '원의 넓이'].filter((word) => !courseScope('초6-2').knows.includes(word)), [])
+eq('AI 범위 2022: 초1-2 단원(원장님 표)', ['100까지의 수', '덧셈과 뺄셈', '모양과 시각', '규칙 찾기'].filter((word) => !courseScope('초1-2').knows.includes(word)), [])
+eq('AI 범위 2022: 초1-2 는 시계 보기 대신 모양과 시각', [courseScope('초1-2').knows.includes('시계 보기'), courseScope('초1-2').knows.includes('모양과 시각')], [false, true])
 eq('AI 범위 2022: 초1-1 은 곱셈·분수를 안 배움', ['곱셈', '분수'].filter((word) => !courseScope('초1-1').avoid.includes(word)), [])
 eq('AI 범위 2022: 공통수학1 은 경우의 수·행렬', ['경우의 수', '행렬'].filter((word) => !courseScope('공통수학1').knows.includes(word)), [])
 eq('AI 범위 2022: 확률과 통계는 이항정리·조건부확률', ['이항정리', '조건부확률'].filter((word) => !courseScope('확률과 통계').knows.includes(word)), [])

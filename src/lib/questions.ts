@@ -515,6 +515,51 @@ export async function askAi(questionId: string, curriculum?: string | null): Pro
   }
 }
 
+/**
+ * 학생이 AI 풀이를 읽고 남기는 반응 (2026-12-08) — 😊 이해가 됐어요 / 🤔 그래도 모르겠어요.
+ *
+ * · DB 함수 set_question_ai_feedback 이 「내 질문인지 · 선생님 답변이 아직 없는지 · AI 풀이가 있는지」를
+ *   확인한 뒤에만 저장한다 (학생 화면은 익명 키로 동작하므로 표를 직접 고치지 않는다).
+ * · 저장되면 그 질문 줄을 돌려주고, 화면은 그대로 목록에 덮어쓴다.
+ */
+export async function setQuestionAiFeedback(
+  questionId: string,
+  studentId: string,
+  feedback: 'understood' | 'still_confused',
+): Promise<ApiResult<StudyQuestion>> {
+  if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
+  if (!questionId || !studentId) return fail('질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.')
+  try {
+    const { data, error } = await supabase.rpc('set_question_ai_feedback', {
+      p_question_id: questionId,
+      p_student_id: studentId,
+      p_feedback: feedback,
+    })
+    if (error) return fail(describeFeedbackError(error.message))
+    const row = (Array.isArray(data) ? data[0] : data) as StudyQuestion | null
+    if (!row) return fail('고른 내용을 저장하지 못했어요. 다시 시도해 주세요.')
+    return { ok: true, data: row }
+  } catch (error) {
+    console.warn('[sunogong] AI 풀이 반응 저장 실패:', error)
+    return fail(describeFeedbackError(error instanceof Error ? error.message : String(error)))
+  }
+}
+
+/** AI 풀이 반응 저장 오류를 학생이 읽을 말로 */
+export function describeFeedbackError(message: string): string {
+  const lower = (message ?? '').toLowerCase()
+  if (lower.includes('question_already_answered')) return '선생님이 이미 답해 준 질문이에요. 위에 있는 선생님 답변을 봐 주세요.'
+  if (lower.includes('question_ai_answer_missing')) return '아직 AI 풀이가 없어요. 「AI에게 물어보기」를 먼저 눌러 주세요.'
+  if (lower.includes('question_not_owner') || lower.includes('question_not_found')) {
+    return '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
+  }
+  if (lower.includes('ai_feedback_invalid')) return '고른 내용을 저장하지 못했어요. 다시 시도해 주세요.'
+  if (lower.includes('set_question_ai_feedback') || lower.includes('schema cache')) {
+    return '이해 여부 표시를 아직 준비 중이에요. 조금 뒤에 다시 시도해 주세요.'
+  }
+  return describeQuestionError(message)
+}
+
 /* ------------------------------------------------------------------ */
 /* 오래된 질문 정리 — 답변 완료 후 7일(기본)이 지난 질문 + 사진·영상  */
 /* ------------------------------------------------------------------ */

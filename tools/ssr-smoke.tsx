@@ -818,6 +818,58 @@ const cases: [string, () => JSX.Element][] = [
     ),
   ],
   [
+    'AiAnswerBlock(AI 풀이 · 😊 이해했어요)',
+    () => (
+      <AiAnswerBlock
+        question={{
+          id: 'ai-4',
+          student_id: student.id,
+          memo: '3번에서 막혔어요',
+          image_path: 'verify/ai.jpg',
+          answer: null,
+          answer_media_path: null,
+          answered_at: null,
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-08T00:00:00Z',
+          updated_at: '2026-12-08T00:05:00Z',
+          curriculum: '중1-2',
+          ai_answer: '1단계. 양변에서 3을 뺍니다.\n답: x = 4',
+          ai_answered_at: '2026-12-08T00:02:00Z',
+          ai_model: 'claude-haiku-5-5',
+          ai_feedback: 'understood',
+          ai_feedback_at: '2026-12-08T00:05:00Z',
+        }}
+      />
+    ),
+  ],
+  [
+    'AiAnswerBlock(AI 풀이 · 🤔 그래도 모르겠어요)',
+    () => (
+      <AiAnswerBlock
+        question={{
+          id: 'ai-5',
+          student_id: student.id,
+          memo: '사다리꼴이 어려워요',
+          image_path: 'verify/ai.jpg',
+          answer: null,
+          answer_media_path: null,
+          answered_at: null,
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-08T00:00:00Z',
+          updated_at: '2026-12-08T00:06:00Z',
+          curriculum: '중2-2',
+          ai_answer: '1단계. 대각선 AC를 긋습니다.\n답: 4cm',
+          ai_answered_at: '2026-12-08T00:02:00Z',
+          ai_model: 'claude-haiku-5-5',
+          ai_feedback: 'still_confused',
+          ai_feedback_at: '2026-12-08T00:06:00Z',
+        }}
+      />
+    ),
+  ],
+  [
     'AiAnswerBox(긴 AI 풀이 — 관리자)',
     () => <AiAnswerBox text={LONG_AI_ANSWER} answeredAt="2026-12-07T11:16:00Z" />,
   ],
@@ -1086,6 +1138,8 @@ const coursePickerHtml = rendered['CoursePicker(중1-2)'] ?? ''
 const aiDoneHtml = rendered['AiAnswerBlock(풀이 받음)'] ?? ''
 const aiAskHtml = rendered['AiAnswerBlock(아직 안 물어봄)'] ?? ''
 const aiAdoptedHtml = rendered['AiAnswerBlock(선생님이 AI 답변으로 완료)'] ?? ''
+const aiUnderstoodHtml = rendered['AiAnswerBlock(AI 풀이 · 😊 이해했어요)'] ?? ''
+const aiConfusedHtml = rendered['AiAnswerBlock(AI 풀이 · 🤔 그래도 모르겠어요)'] ?? ''
 const aiBoxHtml = rendered['AiAnswerBox(긴 AI 풀이 — 관리자)'] ?? ''
 const aiChecks: [string, boolean][] = [
   ['AI: 질문 폼에 과정 고르기', askHtml.includes('어떤 과정 문제인가요?') && askHtml.includes('data-course-picker')],
@@ -1109,6 +1163,16 @@ const aiChecks: [string, boolean][] = [
   ['AI: 관리자 풀이 칸은 기본 펼침', aiBoxHtml.includes('data-ai-box="true"') && aiBoxHtml.includes('data-ai-expanded="on"')],
   ['AI: 관리자 칸에 풀이 끝까지 보임', aiBoxHtml.includes('스스로 확인: EG + GF 가 4cm 인지')],
   ['AI: 관리자 칸 접기 버튼·글자 수', aiBoxHtml.includes('data-ai-toggle="collapse"') && aiBoxHtml.includes(`data-ai-chars="${LONG_AI_ANSWER.length}"`)],
+  /* AI 풀이를 읽은 학생의 반응 (2026-12-08) */
+  ['AI 반응: 풀이 밑에 두 선택 버튼', aiDoneHtml.includes('data-ai-feedback-option="understood"') && aiDoneHtml.includes('data-ai-feedback-option="still_confused"')],
+  ['AI 반응: 버튼 글자', aiDoneHtml.includes('😊 이해가 됐어요') && aiDoneHtml.includes('🤔 그래도 모르겠어요')],
+  ['AI 반응: 아직 안 고른 상태', aiDoneHtml.includes('data-ai-feedback="none"') && aiDoneHtml.includes('이 풀이를 보고 이해가 됐나요?')],
+  ['AI 반응: 😊 고른 뒤 안내', aiUnderstoodHtml.includes('data-ai-feedback="understood"') && aiUnderstoodHtml.includes('😊 이해됐어요! 선생님 답변을 기다리지 않아도 돼요.')],
+  ['AI 반응: 😊 고른 뒤엔 버튼 대신 바꾸기', !aiUnderstoodHtml.includes('data-ai-feedback-option') && aiUnderstoodHtml.includes('data-ai-feedback-switch="still_confused"') && aiUnderstoodHtml.includes('그래도 모르겠어요로 바꾸기')],
+  ['AI 반응: 🤔 고른 뒤 안내', aiConfusedHtml.includes('data-ai-feedback="still_confused"') && aiConfusedHtml.includes('🙋 선생님께 다시 물어봤어요. 선생님이 확인하고 답해 주실 거예요.')],
+  ['AI 반응: 🤔 고른 뒤엔 「이해됐어요로 바꾸기」', !aiConfusedHtml.includes('data-ai-feedback-option') && aiConfusedHtml.includes('data-ai-feedback-switch="understood"') && aiConfusedHtml.includes('이해됐어요로 바꾸기')],
+  ['AI 반응: 선생님 답변이 달린 질문에는 안 물어봄', !aiAdoptedHtml.includes('data-ai-feedback')],
+  ['AI 반응: 관리자 안내에 선생님 확인 필요', questionsPanelHtml.includes('🙋 그래도 모르겠어요') && questionsPanelHtml.includes('선생님 확인 필요')],
 ]
 for (const [name, ok] of aiChecks) {
   if (!ok) failed += 1

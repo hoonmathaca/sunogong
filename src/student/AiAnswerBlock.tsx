@@ -2,7 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Spinner } from '../components/Keypad'
 import { AI_DISCLAIMER } from '../lib/curriculum'
 import * as questionsApi from '../lib/questions'
-import { formatQuestionTime } from '../lib/questionBoard'
+import {
+  AI_FEEDBACK_CONFUSED_LABEL,
+  AI_FEEDBACK_CONFUSED_NOTICE,
+  AI_FEEDBACK_SWITCH_TO_CONFUSED,
+  AI_FEEDBACK_SWITCH_TO_UNDERSTOOD,
+  AI_FEEDBACK_UNDERSTOOD_LABEL,
+  AI_FEEDBACK_UNDERSTOOD_NOTICE,
+  aiFeedbackOf,
+  formatQuestionTime,
+  isAnswered,
+  type AiFeedback,
+} from '../lib/questionBoard'
 import type { StudyQuestion } from '../lib/types'
 
 interface AiAnswerBlockProps {
@@ -13,6 +24,8 @@ interface AiAnswerBlockProps {
   onSaved?: (questionId: string, answer: string, answeredAt: string | null) => void
   /** 풀이를 만드는 동안 부모가 다른 창을 닫지 않게 알려 준다 */
   onBusyChange?: (busy: boolean) => void
+  /** 학생이 이해 여부를 고르면 목록의 그 질문을 갱신한다 (2026-12-08) */
+  onFeedbackChange?: (questionId: string, feedback: AiFeedback, at: string | null) => void
   compact?: boolean
 }
 
@@ -29,12 +42,17 @@ export function AiAnswerBlock({
   course,
   onSaved,
   onBusyChange,
+  onFeedbackChange,
   compact = false,
 }: AiAnswerBlockProps): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [answer, setAnswer] = useState((question.ai_answer ?? '').trim())
   const [answeredAt, setAnsweredAt] = useState<string | null>(question.ai_answered_at ?? null)
+  /* 학생이 고른 반응 — 😊 understood / 🤔 still_confused (2026-12-08) */
+  const [feedback, setFeedback] = useState<AiFeedback | null>(aiFeedbackOf(question))
+  const [feedbackBusy, setFeedbackBusy] = useState(false)
+  const [feedbackError, setFeedbackError] = useState<string | null>(null)
   const aliveRef = useRef(true)
 
   useEffect(() => {
@@ -52,9 +70,29 @@ export function AiAnswerBlock({
     }
   }, [question.ai_answer, question.ai_answered_at, answer])
 
+  /* 목록이 새로 와서 저장된 반응이 다르면 따라간다 */
+  useEffect(() => {
+    setFeedback(aiFeedbackOf(question))
+  }, [question.id, question.ai_feedback])
+
   useEffect(() => {
     onBusyChange?.(busy)
   }, [busy, onBusyChange])
+
+  const pickFeedback = async (next: AiFeedback) => {
+    if (feedbackBusy || next === feedback) return
+    setFeedbackBusy(true)
+    setFeedbackError(null)
+    const res = await questionsApi.setQuestionAiFeedback(question.id, question.student_id, next)
+    if (!aliveRef.current) return
+    setFeedbackBusy(false)
+    if (!res.ok) {
+      setFeedbackError(res.error)
+      return
+    }
+    setFeedback(next)
+    onFeedbackChange?.(question.id, next, res.data.ai_feedback_at ?? null)
+  }
 
   const ask = async () => {
     if (busy) return
@@ -86,6 +124,8 @@ export function AiAnswerBlock({
   }
 
   if (answer) {
+    /* 선생님 답변이 아직 없을 때만 학생이 이해 여부를 고를 수 있다 */
+    const canFeedback = !isAnswered(question)
     return (
       <div
         data-ai-answer={question.id}
@@ -104,6 +144,72 @@ export function AiAnswerBlock({
         <p className="mt-2 rounded-xl bg-white/80 px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-[#1D4A9B]/70">
           ⚠️ {AI_DISCLAIMER}
         </p>
+
+        {canFeedback ? (
+          <div
+            data-ai-feedback={feedback ?? 'none'}
+            className={`mt-2 rounded-xl border p-2.5 ${
+              feedback === 'still_confused'
+                ? 'border-[#E0453E]/25 bg-[#FFF6F5]'
+                : feedback === 'understood'
+                  ? 'border-[#1F9D55]/25 bg-[#F4FBF6]'
+                  : 'border-[#1D4A9B]/12 bg-white/85'
+            }`}
+          >
+            {feedback ? (
+              <>
+                <p
+                  data-ai-feedback-notice={feedback}
+                  className={`break-keep text-[11.5px] font-bold leading-snug ${
+                    feedback === 'still_confused' ? 'text-[#B23A34]' : 'text-[#17804A]'
+                  }`}
+                >
+                  {feedback === 'still_confused' ? AI_FEEDBACK_CONFUSED_NOTICE : AI_FEEDBACK_UNDERSTOOD_NOTICE}
+                </p>
+                <button
+                  type="button"
+                  data-ai-feedback-switch={feedback === 'still_confused' ? 'understood' : 'still_confused'}
+                  onClick={() => void pickFeedback(feedback === 'still_confused' ? 'understood' : 'still_confused')}
+                  disabled={feedbackBusy}
+                  className="mt-1.5 inline-flex items-center gap-1 text-[10.5px] font-bold text-[#1D4A9B]/60 underline decoration-[#1D4A9B]/25 underline-offset-2 disabled:opacity-50"
+                >
+                  {feedbackBusy ? '저장 중…' : feedback === 'still_confused' ? AI_FEEDBACK_SWITCH_TO_UNDERSTOOD : AI_FEEDBACK_SWITCH_TO_CONFUSED}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="break-keep text-[11px] font-bold leading-snug text-[#1D4A9B]/70">
+                  이 풀이를 보고 이해가 됐나요?
+                </p>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button
+                    type="button"
+                    data-ai-feedback-option="understood"
+                    onClick={() => void pickFeedback('understood')}
+                    disabled={feedbackBusy}
+                    className="h-9 flex-1 rounded-lg border border-[#1F9D55]/30 bg-white text-[11.5px] font-bold text-[#17804A] shadow-sm transition active:scale-[0.99] disabled:opacity-50"
+                  >
+                    {AI_FEEDBACK_UNDERSTOOD_LABEL}
+                  </button>
+                  <button
+                    type="button"
+                    data-ai-feedback-option="still_confused"
+                    onClick={() => void pickFeedback('still_confused')}
+                    disabled={feedbackBusy}
+                    className="h-9 flex-1 rounded-lg border border-[#E0453E]/30 bg-white text-[11.5px] font-bold text-[#B23A34] shadow-sm transition active:scale-[0.99] disabled:opacity-50"
+                  >
+                    {AI_FEEDBACK_CONFUSED_LABEL}
+                  </button>
+                </div>
+              </>
+            )}
+            {feedbackError ? (
+              <p className="mt-1.5 rounded-lg bg-red-50 px-2 py-1 text-[10.5px] font-semibold leading-snug text-red-500">
+                {feedbackError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     )
   }

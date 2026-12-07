@@ -946,6 +946,8 @@ create table if not exists public.study_questions (
   ai_answered_at    timestamptz,
   ai_model          text,
   ai_started_at     timestamptz,
+  ai_feedback       text,
+  ai_feedback_at    timestamptz,
   constraint study_questions_memo_len   check (memo is null or length(memo) <= 200),
   constraint study_questions_answer_len check (answer is null or length(answer) <= 8000),
   constraint study_questions_room_title_len
@@ -1073,6 +1075,75 @@ end;
 $$;
 
 grant execute on function public.set_question_room(uuid, text, boolean) to anon, authenticated;
+
+-- AI 풀이를 읽은 학생의 반응 (2026-12-08) — 자세한 변경 이력은 supabase/migrate-2026-12-08-ai-feedback.sql
+alter table public.study_questions add column if not exists ai_feedback    text;
+alter table public.study_questions add column if not exists ai_feedback_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'study_questions_ai_feedback_check'
+      and conrelid = 'public.study_questions'::regclass
+  ) then
+    alter table public.study_questions
+      add constraint study_questions_ai_feedback_check
+      check (ai_feedback is null or ai_feedback in ('understood', 'still_confused'));
+  end if;
+end $$;
+
+create index if not exists study_questions_ai_feedback_idx
+  on public.study_questions (ai_feedback)
+  where ai_feedback is not null;
+
+-- 학생이 자기 질문의 AI 풀이 반응을 남긴다 — 남의 질문·이미 답한 질문·AI 풀이 없는 질문은 막는다
+create or replace function public.set_question_ai_feedback(
+  p_question_id uuid,
+  p_student_id  uuid,
+  p_feedback    text
+) returns public.study_questions
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  q public.study_questions;
+  v_feedback text := nullif(btrim(coalesce(p_feedback, '')), '');
+begin
+  if v_feedback is null or v_feedback not in ('understood', 'still_confused') then
+    raise exception 'ai_feedback_invalid' using errcode = 'P0001';
+  end if;
+
+  select * into q from public.study_questions where id = p_question_id for update;
+  if not found then
+    raise exception 'question_not_found' using errcode = 'P0002';
+  end if;
+
+  if q.student_id is distinct from p_student_id then
+    raise exception 'question_not_owner' using errcode = 'P0003';
+  end if;
+
+  if q.answered_at is not null then
+    raise exception 'question_already_answered' using errcode = 'P0004';
+  end if;
+
+  if btrim(coalesce(q.ai_answer, '')) = '' then
+    raise exception 'question_ai_answer_missing' using errcode = 'P0005';
+  end if;
+
+  update public.study_questions
+     set ai_feedback    = v_feedback,
+         ai_feedback_at = now(),
+         updated_at     = now()
+   where id = q.id
+   returning * into q;
+
+  return q;
+end;
+$$;
+
+grant execute on function public.set_question_ai_feedback(uuid, uuid, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- 3.6 관리자 '새 질문 알림' (웹 푸시, 2026-11-21 추가)

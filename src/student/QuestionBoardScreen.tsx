@@ -5,11 +5,14 @@ import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import * as questionsApi from '../lib/questions'
 import {
-  answerStateLabel,
+  countAiUnderstood,
+  countNeedsTeacher,
   formatQuestionTime,
   isAnswered,
   isUnreadAnswer,
   mediaKindFromPath,
+  questionStateLabel,
+  questionStateOf,
 } from '../lib/questionBoard'
 import type { Student, StudyQuestion } from '../lib/types'
 import { AiAnswerBlock } from './AiAnswerBlock'
@@ -96,8 +99,17 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
     )
   }
 
+  /** AI 풀이를 읽고 이해 여부를 고르면 카드 상태 배지도 바로 바꾼다 (2026-12-08) */
+  const handleFeedback = (questionId: string, feedback: 'understood' | 'still_confused', at: string | null) => {
+    setQuestions((prev) =>
+      prev.map((item) => (item.id === questionId ? { ...item, ai_feedback: feedback, ai_feedback_at: at } : item)),
+    )
+  }
+
   const answeredCount = questions.filter(isAnswered).length
-  const waitingCount = questions.length - answeredCount
+  const needsTeacherCount = countNeedsTeacher(questions)
+  const aiUnderstoodCount = countAiUnderstood(questions)
+  const waitingCount = questions.length - answeredCount - needsTeacherCount - aiUnderstoodCount
 
   return (
     <div className="screen bg-gradient-to-b from-blue-soft/70 to-white">
@@ -135,6 +147,7 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
               grade={student.grade}
               onSubmitted={handleSubmitted}
               onAiAnswered={handleAiAnswered}
+              onFeedbackChanged={handleFeedback}
               compact
             />
           </div>
@@ -143,9 +156,26 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
         <section className="mt-5">
           <div className="flex items-end justify-between gap-2 px-1">
             <h2 className="text-[15px] font-bold text-navy">내 질문</h2>
-            <p className="text-[11px] font-semibold text-navy/45 tabular">
-              답변 완료 {answeredCount} · 답변 대기 {waitingCount}
-            </p>
+            <div className="text-right">
+              <p className="text-[11px] font-semibold text-navy/45 tabular">
+                답변 완료 {answeredCount} · 답변 대기 {waitingCount}
+              </p>
+              {needsTeacherCount > 0 || aiUnderstoodCount > 0 ? (
+                <p className="mt-0.5 text-[10.5px] font-semibold tabular text-navy/45">
+                  {needsTeacherCount > 0 ? (
+                    <span data-question-count="needs-teacher" className="font-bold text-[#B23A34]">
+                      🙋 선생님 확인 {needsTeacherCount}
+                    </span>
+                  ) : null}
+                  {needsTeacherCount > 0 && aiUnderstoodCount > 0 ? ' · ' : null}
+                  {aiUnderstoodCount > 0 ? (
+                    <span data-question-count="ai-understood" className="font-bold text-[#17804A]">
+                      😊 AI 이해 {aiUnderstoodCount}
+                    </span>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
           </div>
 
           {loading ? (
@@ -168,6 +198,7 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
             <ul className="mt-3 space-y-3">
               {questions.map((question) => {
                 const answered = isAnswered(question)
+                const state = questionStateOf(question)
                 const focused = focusId === question.id
                 const photoUrl = urls[question.image_path]
                 const answerMediaUrl = question.answer_media_path ? urls[question.answer_media_path] : undefined
@@ -184,11 +215,18 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                     <div className="flex items-center justify-between gap-2 px-4 pt-3">
                       <div className="flex items-center gap-1.5">
                         <span
+                          data-question-state={state}
                           className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                            answered ? 'bg-[#EDE4FF] text-[#4A28A0]' : 'bg-blue-soft text-navy/50'
+                            state === 'answered'
+                              ? 'bg-[#EDE4FF] text-[#4A28A0]'
+                              : state === 'needs_teacher'
+                                ? 'bg-[#FFF1EF] text-[#B23A34]'
+                                : state === 'ai_understood'
+                                  ? 'bg-[#F0FAF3] text-[#17804A]'
+                                  : 'bg-blue-soft text-navy/50'
                           }`}
                         >
-                          {answerStateLabel(question)}
+                          {questionStateLabel(question)}
                         </span>
                         {newlyRead.includes(question.id) ? (
                           <span className="rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white">새 답변</span>
@@ -315,6 +353,7 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                           ),
                         )
                       }
+                      onFeedbackChange={handleFeedback}
                     />
                   </li>
                 )

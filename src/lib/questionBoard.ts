@@ -51,6 +51,107 @@ export function answerStateLabel(question: StudyQuestion): string {
   return isAnswered(question) ? '답변 완료' : '답변 대기'
 }
 
+/* ------------------------------------------------------------------ */
+/* 🤖 AI 풀이를 읽은 학생의 반응 (2026-12-08)                          */
+/*   😊 이해가 됐어요  → 선생님 답변을 기다리지 않아도 된다           */
+/*   🤔 그래도 모르겠어요 → 선생님 설명이 꼭 필요한 질문               */
+/* ------------------------------------------------------------------ */
+
+export type AiFeedback = 'understood' | 'still_confused'
+
+/** 학생이 고를 수 있는 두 가지 (DB check 와 같은 값) */
+export const AI_FEEDBACK_VALUES: AiFeedback[] = ['understood', 'still_confused']
+
+/** 학생 화면 버튼 글자 */
+export const AI_FEEDBACK_UNDERSTOOD_LABEL = '😊 이해가 됐어요'
+export const AI_FEEDBACK_CONFUSED_LABEL = '🤔 그래도 모르겠어요'
+
+/** 고른 뒤 안내 문구 */
+export const AI_FEEDBACK_UNDERSTOOD_NOTICE = '😊 이해됐어요! 선생님 답변을 기다리지 않아도 돼요.'
+export const AI_FEEDBACK_CONFUSED_NOTICE = '🙋 선생님께 다시 물어봤어요. 선생님이 확인하고 답해 주실 거예요.'
+
+/** 다시 바꾸는 작은 버튼 글자 */
+export const AI_FEEDBACK_SWITCH_TO_CONFUSED = '그래도 모르겠어요로 바꾸기'
+export const AI_FEEDBACK_SWITCH_TO_UNDERSTOOD = '이해됐어요로 바꾸기'
+
+/** 학생이 고른 반응 (아직 안 골랐거나 모르는 값이면 null) */
+export function aiFeedbackOf(question: StudyQuestion): AiFeedback | null {
+  const value = question.ai_feedback
+  return value === 'understood' || value === 'still_confused' ? value : null
+}
+
+/** 저장된 AI 풀이가 있는지 */
+export function hasAiAnswer(question: StudyQuestion): boolean {
+  return Boolean(question.ai_answer && question.ai_answer.trim())
+}
+
+/** 지금 이 질문에 이해 여부를 고를 수 있는지 — AI 풀이가 있고, 선생님 답변이 아직 없을 때 */
+export function canGiveAiFeedback(question: StudyQuestion): boolean {
+  return hasAiAnswer(question) && !isAnswered(question)
+}
+
+/** 🙋 그래도 모르겠어요 — 선생님 설명이 꼭 필요한 질문 */
+export function needsTeacherAnswer(question: StudyQuestion): boolean {
+  return !isAnswered(question) && aiFeedbackOf(question) === 'still_confused'
+}
+
+/** 😊 AI 풀이로 충분하다고 학생이 표시한 질문 */
+export function isAiUnderstood(question: StudyQuestion): boolean {
+  return !isAnswered(question) && aiFeedbackOf(question) === 'understood'
+}
+
+/**
+ * 질문 카드의 상태 — 화면(학생·관리자)이 색과 글자를 고르는 기준.
+ *   answered      답변 완료
+ *   needs_teacher 🙋 그래도 모르겠어요 (선생님 확인 필요)
+ *   ai_understood 😊 AI 풀이로 이해됨
+ *   waiting       답변 대기
+ */
+export type QuestionState = 'answered' | 'needs_teacher' | 'ai_understood' | 'waiting'
+
+export function questionStateOf(question: StudyQuestion): QuestionState {
+  if (isAnswered(question)) return 'answered'
+  if (aiFeedbackOf(question) === 'still_confused') return 'needs_teacher'
+  if (aiFeedbackOf(question) === 'understood') return 'ai_understood'
+  return 'waiting'
+}
+
+/** 학생 「내 질문」 카드 · 관리자 카드의 상태 글자 */
+export const QUESTION_STATE_LABEL: Record<QuestionState, string> = {
+  answered: '답변 완료',
+  needs_teacher: '🙋 선생님 확인 중',
+  ai_understood: '😊 AI 이해 완료',
+  waiting: '답변 대기',
+}
+
+/** 관리자 카드 위쪽에 붙는 한 줄 (선생님이 할 일이 바로 보이게) */
+export const QUESTION_STATE_ADMIN_LABEL: Record<QuestionState, string> = {
+  answered: '답변 완료',
+  needs_teacher: '🙋 그래도 모르겠어요 · 선생님 확인 필요',
+  ai_understood: '😊 AI 풀이로 이해됨',
+  waiting: '답변 대기',
+}
+
+/** 상태 글자 (학생·관리자 공통 기본값) */
+export function questionStateLabel(question: StudyQuestion): string {
+  return QUESTION_STATE_LABEL[questionStateOf(question)]
+}
+
+/** 선생님 확인이 필요한(🙋) 질문 수 */
+export function countNeedsTeacher(list: StudyQuestion[]): number {
+  return list.reduce((sum, question) => sum + (needsTeacherAnswer(question) ? 1 : 0), 0)
+}
+
+/** AI 풀이로 이해했다고(😊) 표시한 질문 수 */
+export function countAiUnderstood(list: StudyQuestion[]): number {
+  return list.reduce((sum, question) => sum + (isAiUnderstood(question) ? 1 : 0), 0)
+}
+
+/** 아직 아무 표시도 없는(답변 대기) 질문 수 */
+export function countPlainWaiting(list: StudyQuestion[]): number {
+  return list.reduce((sum, question) => sum + (questionStateOf(question) === 'waiting' ? 1 : 0), 0)
+}
+
 /**
  * 관리자가 「✅ AI 답변으로 완료」를 누를 수 있는 질문인지 — 아직 답변 대기이고 AI 풀이가 있을 때.
  * (이미 답변을 단 질문은 답변 수정으로 다룬다)
@@ -65,12 +166,22 @@ export function filterQuestions(list: StudyQuestion[], filter: QuestionFilter): 
   return list
 }
 
-/** 관리자 질문함: 답변 대기가 위로, 그 안에서는 최근 질문이 먼저 */
+/**
+ * 관리자 질문함 정렬 — 답변 대기가 위로.
+ * 답변 대기 안에서는 🙋 그래도 모르겠어요(선생님 확인 필요) → 표시 없음 → 😊 AI 이해 완료 순,
+ * 같은 순위에서는 최근 질문이 먼저 (2026-12-08).
+ */
 export function sortQuestionsForAdmin(list: StudyQuestion[]): StudyQuestion[] {
+  const rank = (question: StudyQuestion): number => {
+    const state = questionStateOf(question)
+    if (state === 'answered') return 3
+    if (state === 'needs_teacher') return 0
+    if (state === 'waiting') return 1
+    return 2 /* ai_understood */
+  }
   return [...list].sort((a, b) => {
-    const answeredA = isAnswered(a) ? 1 : 0
-    const answeredB = isAnswered(b) ? 1 : 0
-    if (answeredA !== answeredB) return answeredA - answeredB
+    const byState = rank(a) - rank(b)
+    if (byState !== 0) return byState
     return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
   })
 }

@@ -143,6 +143,11 @@ export interface StudyQuestion {
   ai_model?: string | null
   /** 지금 만드는 중 표시 (중복 호출 방지 잠금) */
   ai_started_at?: string | null
+  /* ── AI 풀이를 읽은 학생의 반응 (2026-12-08) ── */
+  /** 'understood' 😊 이해가 됐어요 · 'still_confused' 🤔 그래도 모르겠어요 (안 골랐으면 null) */
+  ai_feedback?: 'understood' | 'still_confused' | null
+  /** 학생이 고른 시각 */
+  ai_feedback_at?: string | null
 }
 
 export interface HeartbeatResult {
