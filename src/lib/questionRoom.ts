@@ -23,6 +23,67 @@ export const ROOM_TITLE_FALLBACK_HINT = '비우면 질문 내용이나 날짜로
 export const ROOM_DETAIL_HINT =
   '같은 문제를 물어보기 전에 질문방에서 먼저 찾아보세요. 다른 친구가 물어본 문제는 선생님 설명이 이미 붙어 있어요.'
 
+/* ── 🤖 AI 풀이가 붙은 글 (2026-12-07) ─────────────────────────────
+ * AI 가 쓴 풀이도 질문방에 올릴 수 있게 되면서, 학생 화면에서
+ * 「선생님 설명」과 「AI 풀이」를 구분해 보여 준다. */
+
+/** 목록·상세의 AI 풀이 배지 */
+export const ROOM_AI_BADGE = '🤖 AI 풀이'
+/** AI 풀이만 올라온 글 (선생님 답변 없이 공개) — 학생에게 보여 줄 안내 */
+export const ROOM_AI_NOTE = 'AI가 쓴 풀이야. 참고로 보고, 궁금한 건 선생님께 물어봐.'
+/** AI 풀이를 선생님이 답변으로 옮겨 확인한 글 — 학생에게 보여 줄 안내 */
+export const ROOM_AI_CONFIRMED_NOTE = 'AI가 쓴 풀이를 선생님이 확인해서 올렸어.'
+
+/** 질문의 AI 풀이 글 (없으면 '') */
+export function aiAnswerText(question: Pick<StudyQuestion, 'ai_answer'>): string {
+  return (question.ai_answer ?? '').trim()
+}
+
+/** 두 글을 공백만 무시하고 같은지 (AI 풀이를 그대로 답변으로 옮겼는지 비교) */
+function sameText(a: string, b: string): boolean {
+  return a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+}
+
+/** 질문방에 보여 줄 답변 글 — 선생님 답변이 있으면 그것, 없으면 AI 풀이 */
+export function roomAnswerText(question: Pick<StudyQuestion, 'answer' | 'ai_answer'>): string {
+  return (question.answer ?? '').trim() || aiAnswerText(question)
+}
+
+/** 보여 줄 글이 AI 가 쓴 것인지 — 선생님 답변이 없거나, 답변이 AI 풀이와 같은 글일 때 */
+export function roomAnswerIsAi(question: Pick<StudyQuestion, 'answer' | 'ai_answer'>): boolean {
+  const ai = aiAnswerText(question)
+  if (!ai) return false
+  const answer = (question.answer ?? '').trim()
+  if (!answer) return true
+  return sameText(answer, ai)
+}
+
+/** AI 풀이를 선생님이 답변으로 옮겨 확인한 글인지 */
+export function roomAnswerIsAiConfirmed(question: Pick<StudyQuestion, 'answer' | 'ai_answer'>): boolean {
+  const ai = aiAnswerText(question)
+  const answer = (question.answer ?? '').trim()
+  return Boolean(ai && answer && sameText(answer, ai))
+}
+
+/** AI 가 쓴 글일 때만 학생 화면에 보여 줄 한 줄 안내 (아니면 '') */
+export function roomAiNote(question: Pick<StudyQuestion, 'answer' | 'ai_answer'>): string {
+  if (!roomAnswerIsAi(question)) return ''
+  return roomAnswerIsAiConfirmed(question) ? ROOM_AI_CONFIRMED_NOTE : ROOM_AI_NOTE
+}
+
+/** 질문방에 올릴 수 있는 상태인지 — 선생님 답변이나 AI 풀이가 있어야 한다 (DB 함수와 같은 규칙) */
+export function canPublishToRoom(question: Pick<StudyQuestion, 'answer' | 'ai_answer' | 'answered_at' | 'answer_media_path'>): boolean {
+  if (question.answered_at) return true
+  if ((question.answer ?? '').trim()) return true
+  if (question.answer_media_path) return true
+  return aiAnswerText(question) !== ''
+}
+
+/** 질문 과정 (예: '중2-2') — 없으면 '' */
+export function roomCourse(question: Pick<StudyQuestion, 'curriculum'>): string {
+  return (question.curriculum ?? '').trim()
+}
+
 /** 제목 다듬기 — 줄바꿈·연속 공백을 한 칸으로, 앞뒤 공백 제거, 최대 40자 */
 export function normalizeRoomTitle(value: string | null | undefined, max = ROOM_TITLE_MAX): string {
   const text = (value ?? '').replace(/\s+/g, ' ').trim()
@@ -130,25 +191,29 @@ export function roomSubtitle(count: number): string {
   return `${ROOM_SCREEN_SUBTITLE} ${roomCountText(count)}`
 }
 
-/** 관리자 목록 배지 — '공개중 · 제목' / '공개 안 함' / 답변 전이면 null */
+/** 관리자 목록 배지 — '공개중 · 제목' / '공개 안 함' / 답변·AI 풀이 전이면 null */
 export function roomBadgeText(question: StudyQuestion): string | null {
-  if (!isAnswered(question)) return null
   if (isRoomPublished(question)) {
     const title = normalizeRoomTitle(question.room_title)
     return title ? `공개중 · ${title}` : '공개중'
   }
+  if (!isAnswered(question) && !aiAnswerText(question)) return null
   return '공개 안 함'
 }
 
-/** 상세 머리말의 '선생님 설명 · 12월 1일' */
+/** 상세 머리말의 '선생님 설명 · 12월 1일' (AI 풀이만 있으면 'AI 풀이 · 12월 1일') */
 export function roomDetailSubtitle(question: StudyQuestion): string {
-  const date = formatRoomDate(question.answered_at ?? question.room_published_at ?? question.created_at)
-  return date ? `선생님 설명 · ${date}` : '선생님 설명'
+  const date = formatRoomDate(
+    question.answered_at ?? question.ai_answered_at ?? question.room_published_at ?? question.created_at,
+  )
+  const who = roomAnswerIsAi(question) && !roomAnswerIsAiConfirmed(question) ? 'AI 풀이' : '선생님 설명'
+  return date ? `${who} · ${date}` : who
 }
 
-/** 상세 안의 '12월 1일 (월) 21:14' — 답변 단 시각 */
+/** 상세 안의 '12월 1일 (월) 21:14' — 답변(또는 AI 풀이) 단 시각 */
 export function roomAnsweredAtText(question: StudyQuestion): string {
-  const ms = question.answered_at ? Date.parse(question.answered_at) : Number.NaN
+  const iso = question.answered_at ?? question.ai_answered_at
+  const ms = iso ? Date.parse(iso) : Number.NaN
   if (!Number.isFinite(ms)) return ''
   const [, month, day] = kstDateString(ms).split('-')
   const weekday = ['일', '월', '화', '수', '목', '금', '토'][new Date(ms + 9 * 3600_000).getUTCDay()]

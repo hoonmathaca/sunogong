@@ -1037,13 +1037,19 @@ set search_path = public
 as $$
 declare
   q public.study_questions;
-  v_title text := btrim(coalesce(p_title, ''));
+  v_title      text := btrim(coalesce(p_title, ''));
+  v_has_answer boolean;
 begin
   select * into q from public.study_questions where id = p_question_id for update;
   if not found then
     raise exception 'question_not_found' using errcode = 'P0002';
   end if;
-  if coalesce(p_published, false) and q.answered_at is null then
+
+  -- 선생님 답변이 있거나, AI 풀이가 있으면 질문방에 올릴 수 있다 (2026-12-07)
+  v_has_answer := q.answered_at is not null
+                  or btrim(coalesce(q.ai_answer, '')) <> '';
+
+  if coalesce(p_published, false) and not v_has_answer then
     raise exception 'question_not_answered' using errcode = 'P0001';
   end if;
   if coalesce(p_published, false) and v_title = '' then

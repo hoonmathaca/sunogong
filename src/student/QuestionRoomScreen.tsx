@@ -15,8 +15,12 @@ import {
   filterRoomQuestions,
   formatRoomDate,
   normalizeRoomTitle,
+  roomAiNote,
+  roomAnswerIsAi,
   roomAnswerMediaKind,
   roomAnsweredAtText,
+  roomAnswerText,
+  roomCourse,
   roomDetailSubtitle,
   roomMetaLine,
   sortRoomQuestions,
@@ -170,12 +174,15 @@ export function QuestionRoomScreen({ onBack, backSignal = 0, onDetailChange }: Q
           <ul className="mt-3 space-y-2" data-room-count={visible.length}>
             {visible.map((question) => {
               const kind = roomAnswerMediaKind(question)
+              const course = roomCourse(question)
+              const isAi = roomAnswerIsAi(question)
               return (
                 <li key={question.id}>
                   <button
                     type="button"
                     onClick={() => setSelectedId(question.id)}
                     data-room-item={question.id}
+                    data-room-item-ai={isAi ? 'true' : undefined}
                     className="flex w-full items-center gap-3 rounded-2xl border border-blue-line bg-white px-3.5 py-3 text-left shadow-card transition active:scale-[0.99]"
                   >
                     <span
@@ -190,6 +197,8 @@ export function QuestionRoomScreen({ onBack, backSignal = 0, onDetailChange }: Q
                         <span className="ml-0.5 block h-0 w-0 border-b-[7px] border-l-[11px] border-t-[7px] border-b-transparent border-l-white border-t-transparent opacity-90" />
                       ) : kind === 'image' ? (
                         <span>📷</span>
+                      ) : isAi ? (
+                        <span>🤖</span>
                       ) : (
                         <span>📝</span>
                       )}
@@ -198,8 +207,24 @@ export function QuestionRoomScreen({ onBack, backSignal = 0, onDetailChange }: Q
                       <span className="block truncate text-[14.5px] font-extrabold leading-snug text-navy">
                         {normalizeRoomTitle(question.room_title)}
                       </span>
-                      <span className="mt-0.5 block text-[11px] font-bold tabular text-navy/40">
-                        {roomMetaLine(question)}
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <span className="block text-[11px] font-bold tabular text-navy/40">{roomMetaLine(question)}</span>
+                        {course ? (
+                          <span
+                            data-room-course={course}
+                            className="rounded-full bg-blue-soft px-1.5 py-0.5 text-[9.5px] font-bold text-navy/55"
+                          >
+                            {course}
+                          </span>
+                        ) : null}
+                        {isAi ? (
+                          <span
+                            data-room-ai="list"
+                            className="rounded-full bg-[#F5F0FF] px-1.5 py-0.5 text-[9.5px] font-bold text-[#4A28A0]"
+                          >
+                            🤖 AI 풀이
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className="shrink-0 text-[20px] leading-none text-navy/30" aria-hidden="true">
@@ -241,6 +266,10 @@ export function QuestionRoomDetailView({
 }: QuestionRoomDetailViewProps): JSX.Element {
   const title = normalizeRoomTitle(question.room_title)
   const answerMediaKind = roomAnswerMediaKind(question)
+  const isAi = roomAnswerIsAi(question)
+  const course = roomCourse(question)
+  const answerText = roomAnswerText(question)
+  const aiNote = roomAiNote(question)
   return (
       <div className="screen bg-gradient-to-b from-blue-soft/70 to-white" data-room-detail={question.id}>
         <header className="sticky top-0 z-20 border-b border-blue-line/70 bg-white/95 px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
@@ -265,10 +294,22 @@ export function QuestionRoomDetailView({
         <div className="flex-1 px-4 pb-2 pt-3">
           <article className="overflow-hidden rounded-3xl border border-blue-line bg-white shadow-card">
             <div className="flex items-center justify-between gap-2 px-4 pt-3">
-              <span className="rounded-full bg-[#F5F0FF] px-2.5 py-1 text-[11px] font-bold text-[#4A28A0]">
-                선생님 설명
+              <span
+                data-room-detail-badge={isAi ? 'ai' : 'teacher'}
+                className="rounded-full bg-[#F5F0FF] px-2.5 py-1 text-[11px] font-bold text-[#4A28A0]"
+              >
+                {isAi ? '🤖 AI 풀이' : '선생님 설명'}
               </span>
-              <span className="text-[11px] font-semibold text-navy/40">{formatRoomDate(question.answered_at)}</span>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {course ? (
+                  <span data-room-course={course} className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold text-navy/55">
+                    {course}
+                  </span>
+                ) : null}
+                <span className="text-[11px] font-semibold text-navy/40">
+                  {formatRoomDate(question.answered_at ?? question.ai_answered_at)}
+                </span>
+              </span>
             </div>
 
             <button
@@ -309,15 +350,31 @@ export function QuestionRoomDetailView({
               <div className="flex items-center gap-1.5">
                 <Mascot variant="face" className="h-5 w-5" />
                 <p className="text-[12px] font-bold text-[#4A28A0]">선오공이</p>
+                {isAi ? (
+                  <span
+                    data-room-ai="detail"
+                    className="rounded-full bg-white/80 px-1.5 py-0.5 text-[9.5px] font-bold text-[#4A28A0]"
+                  >
+                    🤖 AI 풀이
+                  </span>
+                ) : null}
                 <span className="ml-auto text-[10px] font-semibold text-[#4A28A0]/50">
                   {roomAnsweredAtText(question)}
                 </span>
               </div>
-              {question.answer ? (
-                <p className="mt-1.5 whitespace-pre-wrap text-[14px] leading-relaxed text-navy">{question.answer}</p>
+              {answerText ? (
+                <p className="mt-1.5 whitespace-pre-wrap text-[14px] leading-relaxed text-navy">{answerText}</p>
               ) : (
                 <p className="mt-1.5 text-[13px] font-semibold text-[#4A28A0]/70">풀이 사진·영상을 보내줬어요.</p>
               )}
+              {aiNote ? (
+                <p
+                  data-room-ai-note="true"
+                  className="mt-2 rounded-lg bg-white/70 px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-[#4A28A0]/70"
+                >
+                  {aiNote}
+                </p>
+              ) : null}
               {question.answer_media_path ? (
                 answerMediaUrl ? (
                   answerMediaKind === 'video' ? (

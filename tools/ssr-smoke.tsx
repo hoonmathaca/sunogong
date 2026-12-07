@@ -683,6 +683,68 @@ const cases: [string, () => JSX.Element][] = [
       />
     ),
   ],
+  [
+    'QuestionRoomDetailView(AI 풀이만 공개)',
+    () => (
+      <QuestionRoomDetailView
+        question={{
+          id: 'room-ai-1',
+          student_id: student.id,
+          memo: '사다리꼴에서 EF 길이를 모르겠어요',
+          image_path: 'verify/room-ai.jpg',
+          answer: null,
+          answer_media_path: null,
+          answered_at: null,
+          answered_by: null,
+          student_read_at: null,
+          created_at: '2026-12-07T12:18:00Z',
+          updated_at: '2026-12-07T12:18:00Z',
+          room_title: '2-2 도형 16번',
+          room_published: true,
+          room_published_at: '2026-12-07T12:25:00Z',
+          curriculum: '중2-2',
+          ai_answer: LONG_AI_ANSWER,
+          ai_answered_at: '2026-12-07T12:20:48Z',
+        }}
+        photoUrl="https://example.test/room-ai.jpg"
+        onBack={() => {}}
+        onPhoto={() => {}}
+        lightbox={null}
+        onClosePhoto={() => {}}
+      />
+    ),
+  ],
+  [
+    'QuestionRoomDetailView(AI 답변으로 완료)',
+    () => (
+      <QuestionRoomDetailView
+        question={{
+          id: 'room-ai-2',
+          student_id: student.id,
+          memo: '사다리꼴에서 EF 길이를 모르겠어요',
+          image_path: 'verify/room-ai.jpg',
+          answer: LONG_AI_ANSWER,
+          answer_media_path: null,
+          answered_at: '2026-12-07T12:30:00Z',
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-07T12:18:00Z',
+          updated_at: '2026-12-07T12:30:00Z',
+          room_title: '2-2 도형 16번',
+          room_published: true,
+          room_published_at: '2026-12-07T12:31:00Z',
+          curriculum: '중2-2',
+          ai_answer: LONG_AI_ANSWER,
+          ai_answered_at: '2026-12-07T12:20:48Z',
+        }}
+        photoUrl="https://example.test/room-ai.jpg"
+        onBack={() => {}}
+        onPhoto={() => {}}
+        lightbox={null}
+        onClosePhoto={() => {}}
+      />
+    ),
+  ],
   ['QuestionAskForm', () => <QuestionAskForm studentId={student.id} grade={student.grade} />],
   ['CoursePicker(중1-2)', () => <CoursePicker value="중1-2" onChange={() => {}} />],
   [
@@ -969,6 +1031,14 @@ const checks: [string, boolean][] = [
   ['질문방: 목록 제목·검색칸', (rendered['QuestionRoomScreen'] ?? '').includes('친구들의 질문방') && (rendered['QuestionRoomScreen'] ?? '').includes('제목으로 찾기')],
   ['질문방: 상세 제목·답변·영상', (rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('1-2 셤대비2 16번') && (rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('data-room-video')],
   ['질문방: 상세에 질문자 이름 없음', !(rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('이지빈')],
+  ['질문방 AI: AI 풀이 배지', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('data-room-ai="detail"') && (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('🤖 AI 풀이')],
+  ['질문방 AI: AI 풀이 글 표시', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('스스로 확인: EG + GF 가 4cm 인지')],
+  ['질문방 AI: 참고용 안내', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('AI가 쓴 풀이야. 참고로 보고')],
+  ['질문방 AI: 과정 배지', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('data-room-course="중2-2"')],
+  ['질문방 AI: 상세 머리말 AI 풀이', (rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('AI 풀이 · 12월 7일')],
+  ['질문방 AI: 확인된 글도 AI 표시', (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('data-room-ai="detail"') && (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('AI가 쓴 풀이를 선생님이 확인해서 올렸어')],
+  ['질문방 AI: 확인된 글 머리말은 선생님 설명', (rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('선생님 설명 · 12월 7일')],
+  ['질문방 AI: AI 글에도 질문자 이름 없음', !(rendered['QuestionRoomDetailView(AI 풀이만 공개)'] ?? '').includes('이지빈') && !(rendered['QuestionRoomDetailView(AI 답변으로 완료)'] ?? '').includes('이지빈')],
   ['PC 안내: 스마트폰·태블릿에서만 안내', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('스마트폰 또는 태블릿에서만')],
   ['PC 안내: 관리자 페이지 링크', (rendered['DesktopBlockScreen(PC 안내)'] ?? '').includes('href="/admin"')],
 ]

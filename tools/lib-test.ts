@@ -122,6 +122,10 @@ import {
   validateAnswerMedia,
 } from '../src/lib/questionBoard'
 import {
+  ROOM_AI_CONFIRMED_NOTE,
+  ROOM_AI_NOTE,
+  aiAnswerText,
+  canPublishToRoom,
   countPublishedRoom,
   fallbackRoomTitle,
   filterRoomQuestions,
@@ -131,9 +135,14 @@ import {
   normalizeRoomTitle,
   publishedRoomQuestions,
   resolveRoomTitle,
+  roomAiNote,
+  roomAnswerIsAi,
+  roomAnswerIsAiConfirmed,
+  roomAnswerText,
   roomAnsweredAtText,
   roomBadgeText,
   roomCountText,
+  roomCourse,
   roomDetailSubtitle,
   roomMetaLine,
   roomSubtitle,
@@ -1333,6 +1342,46 @@ eq('질문방: 상세 머리말(답변한 날)', roomDetailSubtitle(roomPublishe
 eq('질문방: 답변 시각', roomAnsweredAtText(roomPublished), '11월 20일 (금) 15:00')
 eq('질문방: 날짜 표시(값 없음)', [formatRoomDate(null), roomAnsweredAtText({ ...roomPublished, answered_at: null })], ['', ''])
 
+/* 📢 AI 풀이도 친구들의 질문방에 (2026-12-07) */
+const aiOnlyQuestion = {
+  answer: null,
+  ai_answer: '  구하는 것: EF 길이\n답: 4 cm  ',
+  answered_at: null,
+  ai_answered_at: '2026-12-07T12:20:48Z',
+  answer_media_path: null,
+  curriculum: ' 중2-2 ',
+  room_title: '2-2 도형 16번',
+  room_published: true,
+  room_published_at: '2026-12-07T12:25:00Z',
+}
+eq('질문방 AI: 보여 줄 글은 AI 풀이', roomAnswerText(aiOnlyQuestion), '구하는 것: EF 길이\n답: 4 cm')
+eq('질문방 AI: AI 가 쓴 글', [roomAnswerIsAi(aiOnlyQuestion), roomAnswerIsAiConfirmed(aiOnlyQuestion)], [true, false])
+eq('질문방 AI: 참고용 안내', roomAiNote(aiOnlyQuestion), ROOM_AI_NOTE)
+eq('질문방 AI: AI 풀이만 있어도 공개 가능', canPublishToRoom(aiOnlyQuestion), true)
+eq('질문방 AI: AI 글 다듬기', [aiAnswerText(aiOnlyQuestion), aiAnswerText({ ai_answer: '   ' }), aiAnswerText({ ai_answer: null })], ['구하는 것: EF 길이\n답: 4 cm', '', ''])
+const adoptedQuestion = { ...aiOnlyQuestion, answer: '구하는 것: EF 길이\n답: 4 cm ', answered_at: '2026-12-07T12:30:00Z' }
+eq('질문방 AI: 답변으로 옮긴 AI 글', [roomAnswerIsAi(adoptedQuestion), roomAnswerIsAiConfirmed(adoptedQuestion)], [true, true])
+eq('질문방 AI: 확인 안내', roomAiNote(adoptedQuestion), ROOM_AI_CONFIRMED_NOTE)
+const teacherQuestion = { ...aiOnlyQuestion, answer: '선생님 풀이: 닮음비로 풀면 돼', answered_at: '2026-12-07T12:40:00Z' }
+eq('질문방 AI: 선생님 글이 먼저', roomAnswerText(teacherQuestion), '선생님 풀이: 닮음비로 풀면 돼')
+eq('질문방 AI: 선생님 글엔 AI 표시 없음', [roomAnswerIsAi(teacherQuestion), roomAiNote(teacherQuestion)], [false, ''])
+eq(
+  '질문방 AI: 공개 가능 조건',
+  [
+    canPublishToRoom({ answer: null, ai_answer: null, answered_at: null, answer_media_path: null }),
+    canPublishToRoom({ answer: null, ai_answer: null, answered_at: null, answer_media_path: 'answers/a.jpg' }),
+    canPublishToRoom({ answer: null, ai_answer: null, answered_at: '2026-12-07T12:00:00Z', answer_media_path: null }),
+    canPublishToRoom({ answer: '풀이', ai_answer: null, answered_at: null, answer_media_path: null }),
+  ],
+  [false, true, true, true],
+)
+eq('질문방 AI: 과정 배지', [roomCourse(aiOnlyQuestion), roomCourse({ curriculum: '' }), roomCourse({ curriculum: null })], ['중2-2', '', ''])
+eq('질문방 AI: 상세 머리말', roomDetailSubtitle(aiOnlyQuestion), 'AI 풀이 · 12월 7일')
+eq('질문방 AI: 확인된 글 머리말', roomDetailSubtitle(adoptedQuestion), '선생님 설명 · 12월 7일')
+eq('질문방 AI: 관리자 배지(AI 만 공개)', roomBadgeText(aiOnlyQuestion), '공개중 · 2-2 도형 16번')
+eq('질문방 AI: 관리자 배지(AI 만 있고 가림)', roomBadgeText({ ...aiOnlyQuestion, room_published: false }), '공개 안 함')
+eq('질문방 AI: 답변 시각은 AI 시각으로', roomAnsweredAtText(aiOnlyQuestion), '12월 7일 (월) 21:20')
+
 eq('질문: 사진 경로', questionImagePath('abc-123', 1700000000000, 'tok123'), 'abc-123/1700000000000-tok123.jpg')
 eq('질문: 사진 경로(이상한 글자 제거)', questionImagePath('a/b:c', 1, 't'), 'abc/1-t.jpg')
 eq('답변: 영상 경로', answerMediaPath('q1', 'MP4', 1, 't'), 'answers/q1-1-t.mp4')
@@ -2360,6 +2409,13 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 안 보이면 다시 찍기', prompt.includes('다시 찍어'), true)
   eq('AI 프롬프트: 확인 필요 표시', prompt.includes('확인'), true)
   eq('AI 프롬프트: 이모지 금지', prompt.includes('이모지는 쓰지 않는다'), true)
+  /* 2026-12-07 원장님 지시 — 선오공이는 반말로, 짧게 */
+  eq('AI 프롬프트: 친근한 반말', prompt.includes('반말'), true)
+  eq('AI 프롬프트: 존댓말 금지', prompt.includes('존댓말은 절대 쓰지 않는다'), true)
+  eq('AI 프롬프트: 반말 예시', prompt.includes('~하면 돼'), true)
+  eq('AI 프롬프트: 짧게(500자 안쪽)', prompt.includes('500자 안쪽'), true)
+  eq('AI 프롬프트: 단계는 2~3개만', prompt.includes('2~3단계만'), true)
+  eq('AI 프롬프트: 긴 지침(1,500자) 뺌', prompt.includes('1,500자'), false)
   eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
 }
 eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
@@ -2399,6 +2455,9 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
   eq('AI: 서버는 끊긴 풀이를 저장하지 않는다', serverSource.includes('ai_truncated'), true)
   eq('AI: 끊긴 풀이 안내 말', serverSource.includes('끝까지 쓰지 못했어요'), true)
   eq('AI: 서버가 이모지 금지', serverSource.includes('이모지는 쓰지 않는다'), true)
+  eq('AI: 서버도 친근한 반말', serverSource.includes('반말') && serverSource.includes('존댓말은 절대 쓰지 않는다'), true)
+  eq('AI: 서버도 짧게(500자)', serverSource.includes('500자 안쪽'), true)
+  eq('AI: 서버도 2~3단계', serverSource.includes('2~3단계만'), true)
   eq('AI 프롬프트: 끝까지 쓰고 끊지 않기', buildAiSystemPrompt('중1-2').includes('문장을 중간에 끊지 않는다'), true)
 }
 

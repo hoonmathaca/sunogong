@@ -21,6 +21,7 @@ import {
   validateAnswerMedia,
 } from './questionBoard'
 import { isSupabaseConfigured, supabase } from './supabase'
+import { resolveRoomTitle } from './questionRoom'
 import { notifyNewQuestion } from './push'
 import type { StudyQuestion } from './types'
 
@@ -128,7 +129,7 @@ export const countPublishedQuestions = () =>
 
 /**
  * 질문방 공개/가리기 — 제목을 다듬고 공개 시각을 남긴다.
- * (답변 없는 질문은 공개할 수 없다 — set_question_room 함수가 같은 규칙으로 막는다)
+ * (선생님 답변도 AI 풀이도 없는 질문은 공개할 수 없다 — set_question_room 함수가 같은 규칙으로 막는다)
  */
 export async function setQuestionRoom(
   questionId: string,
@@ -155,7 +156,7 @@ export async function setQuestionRoom(
 /** 질문방 공개·가리기 오류를 읽을 수 있는 말로 */
 export function describeRoomError(message: string): string {
   const lower = (message ?? '').toLowerCase()
-  if (lower.includes('question_not_answered')) return '답변을 먼저 저장해야 질문방에 공개할 수 있어요.'
+  if (lower.includes('question_not_answered')) return '답변이나 AI 풀이가 있어야 질문방에 공개할 수 있어요.'
   if (lower.includes('question_room_title_required')) return '질문방 제목을 적어 주세요.'
   if (lower.includes('question_not_found')) return '질문을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요.'
   if (lower.includes('study_questions_room_title_len')) return '질문방 제목은 40자까지 쓸 수 있어요.'
@@ -389,14 +390,29 @@ export async function answerQuestion(
 }
 
 /**
+ * 「✅ AI 답변으로 완료」 결과 — 답변은 저장됐는데 질문방 공개만 실패할 수 있어 따로 알린다.
+ */
+export type CompleteWithAiResult =
+  | { ok: true; data: StudyQuestion; /** 질문방 공개가 실패했을 때의 안내 (답변은 저장됨) */ roomError?: string }
+  | { ok: false; error: string }
+
+export interface CompleteWithAiOptions {
+  /** 친구들의 질문방에도 올릴지 (기본: 올리지 않음) */
+  publishToRoom?: boolean
+  /** 질문방 제목 (비우면 질문 내용·날짜로 채운다) */
+  roomTitle?: string | null
+}
+
+/**
  * 「✅ AI 답변으로 완료」 — 관리자가 확인한 AI 풀이를 그대로 선생님 답변으로 옮겨 답변 완료로 만든다.
  *  · AI 풀이가 비어 있거나 이미 답변을 단 질문이면 막는다.
- *  · 친구들의 질문방에는 올리지 않는다(공개는 답변 수정에서 직접 고른다).
+ *  · 「친구들의 질문방에도 올리기」를 고르면 제목을 붙여 바로 공개한다 (2026-12-07).
  */
 export async function completeWithAiAnswer(
   question: StudyQuestion,
   aiAnswer: string,
-): Promise<ApiResult<StudyQuestion>> {
+  options: CompleteWithAiOptions = {},
+): Promise<CompleteWithAiResult> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
   const answer = normalizeAnswer(aiAnswer)
   if (!answer) return fail('AI 풀이가 비어 있어 답변으로 옮길 수 없어요.')
@@ -417,7 +433,17 @@ export async function completeWithAiAnswer(
     .single()
 
   if (error) return fail(describeQuestionError(error.message))
-  return { ok: true, data: data as StudyQuestion }
+  let saved = data as StudyQuestion
+
+  /* 답변을 저장했으니, 질문방 공개를 골랐으면 제목까지 붙여 바로 올린다 */
+  if (options.publishToRoom) {
+    const title = resolveRoomTitle(saved, options.roomTitle)
+    const room = await setQuestionRoom(saved.id, title, true)
+    if (!room.ok) return { ok: true, data: saved, roomError: room.error }
+    saved = { ...saved, ...room.data }
+  }
+
+  return { ok: true, data: saved }
 }
 
 /** 질문 삭제 — 질문 사진과 답변 사진/동영상도 함께 지운다 */

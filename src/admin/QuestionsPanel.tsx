@@ -31,6 +31,7 @@ import {
 import {
   ROOM_TITLE_FALLBACK_HINT,
   ROOM_TITLE_MAX,
+  aiAnswerText,
   isRoomPublished,
   normalizeRoomTitle,
   resolveRoomTitle,
@@ -89,6 +90,9 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const [completing, setCompleting] = useState<StudyQuestion | null>(null)
   const [completeBusy, setCompleteBusy] = useState(false)
   const [completeError, setCompleteError] = useState<string | null>(null)
+  /* 확인 창에서 바로 질문방에 올릴지 + 올릴 때 쓸 제목 (2026-12-07) */
+  const [completeRoomPublish, setCompleteRoomPublish] = useState(false)
+  const [completeRoomTitle, setCompleteRoomTitle] = useState('')
   const [cleanupCount, setCleanupCount] = useState<number | null>(null)
   const [cleanupOpen, setCleanupOpen] = useState(false)
   const [cleanupBusy, setCleanupBusy] = useState(false)
@@ -108,6 +112,12 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const roomTitleField = useImeField<HTMLInputElement>({
     value: editor?.roomTitle ?? '',
     onValueChange: (roomTitle) => setEditor((prev) => (prev ? { ...prev, roomTitle } : prev)),
+    maxLength: ROOM_TITLE_MAX,
+  })
+  /* AI 답변으로 완료 확인 창의 질문방 제목 */
+  const completeTitleField = useImeField<HTMLInputElement>({
+    value: completeRoomTitle,
+    onValueChange: setCompleteRoomTitle,
     maxLength: ROOM_TITLE_MAX,
   })
 
@@ -196,13 +206,33 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const saveAnswer = async () => {
     if (!editor || editorBusy) return
     const answer = normalizeAnswer(editor.answer)
+    const aiText = aiAnswerText(editor.question)
     const keepsExistingMedia = Boolean(editor.question.answer_media_path) && !editor.removeMedia && !editor.file
-    if (!answer && !editor.file && !keepsExistingMedia) {
+    const hasAnswerBody = Boolean(answer) || Boolean(editor.file) || keepsExistingMedia
+    /* 답변 글·사진 없이 AI 풀이만 질문방에 올리는 경우 (2026-12-07) */
+    const publishOnly = !hasAnswerBody && editor.roomPublish && Boolean(aiText)
+    if (!hasAnswerBody && !publishOnly) {
       setEditorError('답변 글을 쓰거나 해설지 사진·영상을 올려 주세요.')
       return
     }
     setEditorBusy(true)
     setEditorError(null)
+
+    if (publishOnly) {
+      const title = resolveRoomTitle(editor.question, editor.roomTitle)
+      const room = await questionsApi.setQuestionRoom(editor.question.id, title, true)
+      setEditorBusy(false)
+      if (!room.ok) {
+        setEditorError(room.error)
+        return
+      }
+      const saved = { ...editor.question, ...room.data }
+      setQuestions((prev) => sortQuestionsForAdmin(prev.map((item) => (item.id === saved.id ? mergeQuestion(item, saved) : item))))
+      setEditor(null)
+      showToast('AI 풀이를 친구들의 질문방에 올렸어요. 답변 완료는 아직이에요.')
+      return
+    }
+
     const res = await questionsApi.answerQuestion(editor.question.id, {
       answer,
       mediaFile: editor.file,
@@ -256,7 +286,10 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
     }
     setCompleteBusy(true)
     setCompleteError(null)
-    const res = await questionsApi.completeWithAiAnswer(completing, aiAnswer)
+    const res = await questionsApi.completeWithAiAnswer(completing, aiAnswer, {
+      publishToRoom: completeRoomPublish,
+      roomTitle: completeRoomTitle,
+    })
     setCompleteBusy(false)
     if (!res.ok) {
       setCompleteError(res.error)
@@ -269,7 +302,15 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
       return next
     })
     setCompleting(null)
-    showToast('AI 답변으로 답변 완료했어요. 학생 화면에 선생님 답변으로 보여요.')
+    if (res.roomError) {
+      showToast(`AI 답변으로 완료했어요. 질문방 공개는 실패했어요 — ${res.roomError}`)
+      return
+    }
+    showToast(
+      completeRoomPublish
+        ? 'AI 답변으로 완료하고 친구들의 질문방에 올렸어요.'
+        : 'AI 답변으로 답변 완료했어요. 학생 화면에 선생님 답변으로 보여요.',
+    )
   }
 
   const removeQuestion = async () => {
@@ -353,6 +394,10 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
       ? mediaKindFromPath(editor.question.answer_media_path)
       : null
   const editorMediaUrl = editor?.file ? previewUrl : editor && !editor.removeMedia ? editorExistingMediaUrl : null
+  /* 답변 글·사진 없이 AI 풀이만 질문방에 올리는 상태인지 (저장 버튼 글자를 바꿀 때) */
+  const editorAnswer = normalizeAnswer(editor?.answer)
+  const editorHasBody = Boolean(editorAnswer) || Boolean(editor?.file) || Boolean(editor?.question.answer_media_path && !editor?.removeMedia)
+  const editorPublishOnly = Boolean(editor && !editorHasBody && editor.roomPublish && aiAnswerText(editor.question))
 
   return (
     <div className="space-y-3">
@@ -630,6 +675,10 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                         data-ai-complete={question.id}
                         onClick={() => {
                           setCompleteError(null)
+                          setCompleteRoomPublish(false)
+                          setCompleteRoomTitle(
+                            normalizeRoomTitle(question.room_title) || resolveRoomTitle(question, ''),
+                          )
                           setCompleting(question)
                         }}
                         className="rounded-xl bg-[#1D4A9B] px-3 py-1.5 text-[11.5px] font-bold text-white transition active:scale-[0.99]"
@@ -680,7 +729,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   {editor?.file && mediaKindOfFile(editor.file) === 'video' ? '영상 올리는 중…' : '저장 중…'}
                 </span>
               ) : (
-                '답변 저장'
+                editorPublishOnly ? 'AI 풀이만 공개' : '답변 저장'
               )}
             </button>
           </>
@@ -739,6 +788,22 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                 {editor.answer.length}/{QUESTION_ANSWER_MAX}
               </span>
             </label>
+
+            {editor && !editorAnswer && aiAnswerText(editor.question) ? (
+              <div className="rounded-2xl border border-[#D9CDF7] bg-[#F5F0FF] px-3 py-2.5" data-ai-fill="true">
+                <p className="text-[11.5px] font-semibold leading-relaxed text-[#4A28A0]/80">
+                  🤖 AI 풀이가 있어요. 그대로 답변으로 넣고 질문방에 올리거나, 답변 글 없이 AI 풀이만 공개할 수도 있어요.
+                </p>
+                <button
+                  type="button"
+                  data-ai-fill-button="true"
+                  onClick={() => setEditor((prev) => (prev ? { ...prev, answer: aiAnswerText(prev.question) } : prev))}
+                  className="mt-1.5 rounded-lg bg-[#4A28A0] px-2.5 py-1 text-[11px] font-bold text-white"
+                >
+                  🤖 AI 풀이 넣기
+                </button>
+              </div>
+            ) : null}
 
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -861,6 +926,11 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   </p>
                 </div>
               </div>
+              {editorPublishOnly ? (
+                <p className="mt-2 rounded-lg bg-[#F5F0FF] px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-[#4A28A0]/80" data-room-publish-only="true">
+                  답변 글이 비어 있어서 🤖 AI 풀이만 공개돼요. 선생님 답변으로 남기려면 「AI 풀이 넣기」를 누르고 저장해요.
+                </p>
+              ) : null}
             </div>
 
             {editorError ? (
@@ -897,6 +967,8 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   <Spinner className="h-5 w-5 border-white/40 border-t-white" />
                   저장 중…
                 </span>
+              ) : completeRoomPublish ? (
+                '답변 완료 · 질문방 공개'
               ) : (
                 '답변 완료'
               )}
@@ -910,15 +982,54 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
               아래 AI 풀이를 그대로 선생님 답변으로 보내고 <strong className="text-navy">답변 완료</strong>로 바꿔요.
               학생 화면에 선오공이 답변으로 보이고 「새 답변」 배지가 떠요.
             </p>
-            <p className="rounded-xl bg-[#F5F0FF] px-3 py-2 text-[11.5px] leading-relaxed text-[#4A28A0]/80">
-              친구들의 질문방에는 올라가지 않아요. 공개하려면 「답변 수정」에서 제목·공개를 켜면 돼요.
-            </p>
             <div className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-blue-line bg-white px-3 py-2.5 text-[12.5px] leading-relaxed text-navy/80">
               {(completing.ai_answer ?? '').trim()}
             </div>
             <p className="text-right text-[10.5px] font-semibold text-navy/40 tabular">
               AI 풀이 {(completing.ai_answer ?? '').trim().length}자
             </p>
+
+            <div className="rounded-2xl border border-blue-line bg-gradient-to-b from-[#F7FAFF] to-white px-3.5 py-3" data-ai-room-block="true">
+              <label className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  data-ai-room-publish={completeRoomPublish ? 'on' : 'off'}
+                  checked={completeRoomPublish}
+                  onChange={(event) => setCompleteRoomPublish(event.target.checked)}
+                  disabled={completeBusy}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1D4A9B]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-bold text-navy">📢 친구들의 질문방에도 올리기</span>
+                  <span className="mt-0.5 block text-[10.5px] font-semibold leading-snug text-navy/45">
+                    제목을 붙여 다른 친구들도 찾아볼 수 있게 올려요. 끄면 질문한 학생에게만 보여요.
+                  </span>
+                </span>
+              </label>
+              {completeRoomPublish ? (
+                <div className="mt-2 border-t border-blue-line pt-2">
+                  <input
+                    {...completeTitleField}
+                    key={completing.id}
+                    type="text"
+                    data-ai-room-title="true"
+                    placeholder="예) 2-2 셤대비 16번"
+                    aria-label="질문방 제목"
+                    disabled={completeBusy}
+                    className="w-full rounded-xl border border-blue-line bg-white px-3 py-2 text-[13px] font-bold text-navy placeholder:font-semibold placeholder:text-navy/30 focus:outline-none focus:ring-2 focus:ring-blue-brand/30"
+                  />
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold leading-snug text-navy/40">{ROOM_TITLE_FALLBACK_HINT}</span>
+                    <span className="shrink-0 text-[10px] font-semibold text-navy/35 tabular">
+                      {normalizeRoomTitle(completeRoomTitle).length}/{ROOM_TITLE_MAX}자
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[10.5px] font-semibold leading-snug text-[#4A28A0]/75">
+                    🤖 AI 풀이가 그대로 올라가고, 친구들에게는 「AI 풀이」 표시가 붙어요.
+                  </p>
+                </div>
+              ) : null}
+            </div>
             {completeError ? (
               <div className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-500">{completeError}</div>
             ) : null}
