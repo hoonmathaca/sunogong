@@ -340,6 +340,7 @@ import {
   uniqueIds,
 } from '../src/lib/dragonballSend'
 import { createScrollLock } from '../src/lib/bodyScrollLock'
+import { createModalStack } from '../src/lib/modalStack'
 import { isHeicFile, isHeicName } from '../src/lib/heic'
 
 let failed = 0
@@ -2231,6 +2232,51 @@ eq('HEIC: image/heif', isHeicFile({ type: 'image/heif', name: 'x' }), true)
 eq('HEIC: 연속 사진(image/heic-sequence)', isHeicFile({ type: 'image/heic-sequence', name: 'x' }), true)
 eq('HEIC: JPG 파일은 아니다', isHeicFile({ type: 'image/jpeg', name: 'photo.jpg' }), false)
 eq('HEIC: 파일 없음', isHeicFile(null), false)
+
+/* 창 목록 — 뒤로가기가 앱을 끄지 않고 창부터 닫는다 (2026-12-07) */
+{
+  const stack = createModalStack()
+  const closed: string[] = []
+  const offA = stack.push(() => closed.push('a'))
+  const offB = stack.push(() => closed.push('b'))
+  eq('창: 두 개 등록', stack.count(), 2)
+  eq('창: 뒤로가기는 마지막 창부터', stack.closeTop(), true)
+  eq('창: 닫힌 순서', closed, ['b'])
+  eq('창: 하나 줄어듦', stack.count(), 1)
+  eq('창: 다음은 먼저 뜬 창', stack.closeTop(), true)
+  eq('창: 둘 다 닫힘', closed, ['b', 'a'])
+  eq('창: 빈 목록이면 false', stack.closeTop(), false)
+  offA()
+  offB()
+  eq('창: 이미 닫힌 창 해제는 영향 없음', stack.count(), 0)
+
+  const stack2 = createModalStack()
+  const seen: string[] = []
+  const off1 = stack2.push(() => seen.push('one'))
+  off1()
+  eq('창: 스스로 닫힌 창은 목록에서 빠짐', stack2.count(), 0)
+  eq('창: 스스로 닫힌 창은 뒤로가기로 다시 닫지 않음', stack2.closeTop(), false)
+  eq('창: 다시 닫히지 않음', seen, [])
+
+  const stack3 = createModalStack((error) => seen.push(`err:${String(error)}`))
+  stack3.push(() => {
+    throw new Error('boom')
+  })
+  eq('창: 닫다 오류가 나도 뒤로가기는 처리됨', stack3.closeTop(), true)
+  eq('창: 오류는 알려 주고 계속', seen, ['err:Error: boom'])
+
+  const stack4 = createModalStack()
+  const nested: string[] = []
+  stack4.push(() => nested.push('아래창'))
+  stack4.push(() => {
+    nested.push('위창')
+    /* 위 창을 닫는 도중 다시 뒤로가기 — 남은 창이 이어서 닫힌다 */
+    stack4.closeTop()
+  })
+  stack4.closeTop()
+  eq('창: 겹겹이 닫기', nested, ['위창', '아래창'])
+  eq('창: 다 닫힘', stack4.count(), 0)
+}
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
 

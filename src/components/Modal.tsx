@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { bodyScrollLock } from '../lib/bodyScrollLock'
+import { modalStack } from '../lib/modalStack'
 
 interface ModalProps {
   open: boolean
@@ -26,7 +27,10 @@ export function Modal({ open, title, description, onClose, children, footer, wid
     window.addEventListener('keydown', onKey)
     /* 창이 겹겹이 떠도 마지막 창이 닫힐 때 한 번만 되돌린다 (2026-11-28 화면 멈춤 수정) */
     bodyScrollLock.lock()
+    /* 안드로이드 뒤로가기 — 창이 떠 있으면 앱을 끄지 않고 이 창부터 닫는다 (2026-12-07) */
+    const unregister = modalStack.push(() => onCloseRef.current())
     return () => {
+      unregister()
       window.removeEventListener('keydown', onKey)
       bodyScrollLock.unlock()
     }

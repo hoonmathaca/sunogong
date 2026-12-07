@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../lib/api'
 import * as questionsApi from '../lib/questions'
 import { normalizeKind, type SessionKind } from '../lib/kinds'
+import { closeTopModal } from '../lib/modalStack'
 import { autoEndNotice } from '../lib/pauseWatch'
 import { isAcademySessionActive } from '../lib/session'
 import type { AutoEndResult, FinishResult, Student, StudyQuestion, StudySession } from '../lib/types'
@@ -237,6 +238,14 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
         window.history.pushState({ sunogongBackGuard: true }, '')
       } catch {
         /* 무시 */
+      }
+      /* 창(문제 수 입력·숙제 제출·질문·드래곤볼 등)이 떠 있으면 앱을 끄지 않고 그 창부터 닫는다 (2026-12-07).
+       * 예전에는 창이 떠 있어도 '뒤로가기 한 번 더 → 종료'로 가서, 문제 수를 적다가 코드 화면으로 튕겼다. */
+      if (closeTopModal()) {
+        backArmedAt.current = 0
+        setBackToast(false)
+        if (backToastTimer.current !== null) window.clearTimeout(backToastTimer.current)
+        return
       }
       if (phase === 'room' && roomDetailOpen.current) {
         setRoomBackSignal((value) => value + 1)
