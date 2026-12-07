@@ -38,6 +38,24 @@ function isCourse(value: string | null | undefined): boolean {
   return COURSES.includes((value ?? '').trim())
 }
 
+/** 고등 과정의 학기별 기본값 (앱 src/lib/curriculum.ts 와 같음) */
+const HIGH_SCHOOL_DEFAULT: Record<string, [string, string]> = {
+  고1: ['공통수학1', '공통수학2'],
+  고2: ['대수', '미적분1'],
+  고3: ['미적분2', '확률과 통계'],
+}
+
+/** 학년·학기로 기본 과정 (질문에 과정이 안 적혀 있는 예전 질문에 쓴다) */
+function defaultCourseFor(grade: string | null | undefined, month: number): string {
+  const value = (grade ?? '').trim()
+  const semester = month >= 3 && month <= 8 ? 1 : 2
+  const basic = /^(초[1-6]|중[1-3])$/.exec(value)
+  if (basic) return `${basic[1]}-${semester}`
+  const high = HIGH_SCHOOL_DEFAULT[value]
+  if (high) return high[semester - 1]
+  return DEFAULT_COURSE
+}
+
 const GRADE_SCOPE: Record<string, CourseScope> = {
   초1: {
     knows: '100까지의 수, 한 자리 수의 덧셈·뺄셈, 여러 가지 모양, 비교하기, 규칙 찾기, 시계 보기',
@@ -141,6 +159,7 @@ function buildAiSystemPrompt(course: string): string {
     '6. 확실하지 않은 부분은 "여기는 확인이 필요해요"라고 표시한다. (AI 답변은 틀릴 수 있다)',
     '7. 한국어로, 학생이 바로 읽을 수 있게 쉽게 쓴다. 이모지는 쓰지 않는다. 1,200자 안쪽으로 쓴다.',
     '8. 별표(**)같은 마크다운 기호나 표는 쓰지 않는다. 단계 이름은 "1단계:"처럼 글자로만 쓴다.',
+    '9. 초등 과정이면 x 같은 문자 대신 □로 써서 설명한다. 학생이 쓴 문자를 그대로 쓰지 않는다.',
   ].join('\n')
 }
 
@@ -292,6 +311,21 @@ async function readQuestion(questionId: string): Promise<QuestionRow | null> {
   if (!res.ok) throw new Error(`question_read_failed_${res.status}`)
   const rows = Array.isArray(res.data) ? (res.data as QuestionRow[]) : []
   return rows[0] ?? null
+}
+
+/** 질문을 쓴 학생의 학년 (예전 질문의 기본 과정을 정할 때) */
+async function readStudentGrade(studentId: string): Promise<string> {
+  try {
+    const res = await rest(
+      `students?id=eq.${encodeURIComponent(studentId)}&select=grade&limit=1`,
+      { method: 'GET' },
+    )
+    if (!res.ok) return ''
+    const rows = Array.isArray(res.data) ? (res.data as { grade?: string | null }[]) : []
+    return (rows[0]?.grade ?? '').trim()
+  } catch {
+    return ''
+  }
 }
 
 /** 한국 시간 오늘 0시 (ISO) — 하루 한도 셀 때 쓴다 */
@@ -528,13 +562,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return
     }
 
-    /* 요청한 과정 → 질문에 저장된 과정 → 기본 과정 순서로 정한다 */
+    /* 요청한 과정 → 질문에 저장된 과정 → 학생 학년·학기 기본 과정 순서로 정한다 */
     const requested = String(body.curriculum ?? '').trim()
     const course = isCourse(requested)
       ? requested
       : isCourse(question.curriculum)
         ? (question.curriculum as string)
-        : DEFAULT_COURSE
+        : defaultCourseFor(
+            await readStudentGrade(question.student_id),
+            Number(kstTodayStartIso(Date.now()).slice(5, 7)) || 1,
+          )
 
     const today = await countAiToday(question.student_id)
     if (today >= DAILY_LIMIT) {
