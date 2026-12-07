@@ -264,6 +264,8 @@ const MAX_TOKENS = 4096
 const MAX_CONTINUATIONS = 1
 /** 한 질문의 풀이는 이만큼까지 (DB check 와 같다) */
 const ANSWER_MAX = 8000
+/** 학생 화면에 보여 줄 풀이 길이 (넘으면 한 번 더 불러 줄인다) */
+const ANSWER_SOFT_MAX = 500
 /** 학생 한 명이 하루에 받을 수 있는 AI 풀이 수 */
 const DAILY_LIMIT = 30
 /** 이 시간이 지난 잠금은 풀린 것으로 본다 (응답이 끊겨 잠금이 남았을 때) */
@@ -565,6 +567,32 @@ async function askClaude(input: {
     answer = answer ? answer + result.text : result.text
     stopReason = result.stopReason
     if (stopReason !== 'max_tokens') break
+  }
+
+  /* 500자를 넘으면 한 번만 더 불러 짧게 다시 쓴다 (아이 화면에 길게 늘어놓지 않게) */
+  const trimmed = answer.trim()
+  if (!stopReason.includes('max_tokens') && trimmed.length > ANSWER_SOFT_MAX) {
+    try {
+      const again = await callClaude({
+        apiKey: input.apiKey,
+        system: input.system,
+        messages: [
+          first,
+          { role: 'assistant', content: trimmed },
+          {
+            role: 'user',
+            content: `방금 쓴 풀이가 ${trimmed.length}자야. ${ANSWER_SOFT_MAX}자 안쪽으로 줄여서 다시 써 줘. 단계는 2단계까지만, 설명은 한 줄씩, 식 위주로. "답:"과 "스스로 확인:"은 꼭 남겨.`,
+          },
+        ],
+      })
+      const shorter = again.text.trim()
+      if (shorter && shorter.length <= trimmed.length) {
+        answer = shorter
+        stopReason = again.stopReason
+      }
+    } catch {
+      /* 줄이기에 실패하면 처음 쓴 풀이를 그대로 쓴다 */
+    }
   }
 
   return { answer: answer.trim(), truncated: stopReason === 'max_tokens' }

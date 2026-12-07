@@ -2501,6 +2501,7 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
   eq('AI: 서버도 친근한 반말', serverSource.includes('반말') && serverSource.includes('존댓말은 절대 쓰지 않는다'), true)
   eq('AI: 서버도 딱딱한 문어체 금지', serverSource.includes('문어체도 쓰지 않는다'), true)
   eq('AI: 서버도 짧게(500자)', serverSource.includes('500자 안쪽'), true)
+  eq('AI: 서버가 500자 넘으면 줄여 다시 쓴다', serverSource.includes('ANSWER_SOFT_MAX = 500') && serverSource.includes('자 안쪽으로 줄여서 다시 써'), true)
   eq('AI: 서버도 2~3단계', serverSource.includes('2~3단계만'), true)
   eq('AI 프롬프트: 끝까지 쓰고 끊지 않기', buildAiSystemPrompt('중1-2').includes('문장을 중간에 끊지 않는다'), true)
 }
