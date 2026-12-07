@@ -2448,6 +2448,12 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 짧게(500자 안쪽)', prompt.includes('500자 안쪽'), true)
   eq('AI 프롬프트: 단계는 2~3개만', prompt.includes('2~3단계만'), true)
   eq('AI 프롬프트: 긴 지침(1,500자) 뺌', prompt.includes('1,500자'), false)
+  /* 2026-12-08 원장님 지시 — 도형은 보조선을 그어 정석대로 (연장선·대각선·수선·평행선) */
+  eq('AI 프롬프트: 보조선 허용', prompt.includes('보조선을 그어 풀어도 된다'), true)
+  eq('AI 프롬프트: 보조선 종류', ['연장선', '대각선', '수선', '평행선'].filter((word) => !prompt.includes(word)), [])
+  eq('AI 프롬프트: 보조선은 먼저 한 줄로 밝히기', prompt.includes('먼저 한 줄로 밝힌 뒤'), true)
+  eq('AI 프롬프트: 보조선 예시', prompt.includes('AQ를 연장해 BC와 만나는 점 S를 잡을게'), true)
+  eq('AI 프롬프트: 보조선도 배운 개념만', prompt.includes('보조선을 그려도 고른 과정까지 배운 개념만 쓴다'), true)
   eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
 }
 eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
@@ -2504,6 +2510,16 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
   eq('AI: 서버가 500자 넘으면 줄여 다시 쓴다', serverSource.includes('ANSWER_SOFT_MAX = 500') && serverSource.includes('자 안쪽으로 줄여서 다시 써'), true)
   eq('AI: 서버도 2~3단계', serverSource.includes('2~3단계만'), true)
   eq('AI 프롬프트: 끝까지 쓰고 끊지 않기', buildAiSystemPrompt('중1-2').includes('문장을 중간에 끊지 않는다'), true)
+  eq('AI: 서버도 보조선 지침', serverSource.includes('보조선을 그어 풀어도 된다') && serverSource.includes('먼저 한 줄로 밝힌 뒤'), true)
+  /* 두 프롬프트는 글자까지 같아야 한다 — 서버는 앱 모듈을 import 하지 못해 따로 적는다 */
+  {
+    const grab = (source: string) => {
+      const start = source.indexOf('    `너는 훈수학학원')
+      const end = source.indexOf("].join('\\n')", start)
+      return source.slice(start, end)
+    }
+    eq('AI: 앱과 서버의 풀이 지침이 글자까지 같다', grab(serverSource) === grab(readFileSync('src/lib/aiAnswer.ts', 'utf8')) && grab(serverSource).length > 1000, true)
+  }
 }
 
 /* ✅ 관리자 「AI 답변으로 완료」 — 답변 대기 + AI 풀이가 있을 때만 (2026-12-07) */
