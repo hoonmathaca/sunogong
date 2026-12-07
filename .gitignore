@@ -13,3 +13,4 @@ tsconfig.tsbuildinfo
 __pycache__/
 .smoke*
 .vercel
+.scratch
