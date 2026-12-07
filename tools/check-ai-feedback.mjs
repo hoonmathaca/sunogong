@@ -88,7 +88,8 @@ const otherStudent = await run(
 console.log(`검증용 학생 ${student.name} (${code}) ${student.id}`)
 
 const MEMO_CONFUSED = 'AI 반응 검증 · 사다리꼴 EF 길이'
-const MEMO_PLAIN = 'AI 반응 검증 · 아직 표시 없음'
+const MEMO_PLAIN = 'AI 반응 검증 · 😊 표시할 질문'
+const MEMO_PLAIN2 = 'AI 반응 검증 · 아직 표시 없음'
 const MEMO_ANSWERED = 'AI 반응 검증 · 선생님 답변 완료'
 const AI_ANSWER =
   '1단계. 사다리꼴에서 윗변과 아랫변에 평행한 선분 EF를 긋습니다.\n2단계. 삼각형 두 개로 나눠 닮음을 봅니다.\n3단계. 비례식 3 : 5 = 2 : x 를 풉니다.\n답: EF = 4cm'
@@ -130,13 +131,18 @@ try {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
   const mainQuestion = await insertQuestion({ memo: MEMO_CONFUSED, aiAnswer: AI_ANSWER, createdAt: twoHoursAgo })
   const plainQuestion = await insertQuestion({ memo: MEMO_PLAIN, aiAnswer: AI_ANSWER, createdAt: oneHourAgo })
+  const plain2Question = await insertQuestion({
+    memo: MEMO_PLAIN2,
+    aiAnswer: AI_ANSWER,
+    createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
+  })
   const answeredQuestion = await insertQuestion({
     memo: MEMO_ANSWERED,
     aiAnswer: AI_ANSWER,
     createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
     answeredAt: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
   })
-  console.log(`질문 3개 준비 ${mainQuestion.id} / ${plainQuestion.id} / ${answeredQuestion.id}`)
+  console.log(`질문 4개 준비 ${mainQuestion.id} / ${plainQuestion.id} / ${plain2Question.id} / ${answeredQuestion.id}`)
   step('준비')
 
   /* 5-a) DB 함수가 남의 질문 표시를 막는지 */
@@ -242,6 +248,14 @@ try {
   check('3 학생: 상단 카운트에 🙋 선생님 확인', countNeeds.includes('🙋 선생님 확인'), countNeeds)
   const stillOk = await rowOf(plainQuestion.id)
   check('3 DB: 표시 안 한 질문은 그대로 null', (stillOk?.ai_feedback ?? null) === null, String(stillOk?.ai_feedback))
+
+  /* 3-b) 다른 질문은 😊 로 표시해 두고 관리자 화면에서 두 종류를 함께 본다 */
+  const understoodMine = await supabase.rpc('set_question_ai_feedback', {
+    p_question_id: plainQuestion.id,
+    p_student_id: student.id,
+    p_feedback: 'understood',
+  })
+  check('3 DB: 두 번째 질문은 understood 로 저장', !understoodMine.error && understoodMine.data?.ai_feedback === 'understood', understoodMine.error?.message ?? String(understoodMine.data?.ai_feedback))
   const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }))
   check('3 학생 360px: 가로 넘침 없음', width.scroll <= width.inner + 1, `${width.scroll} / ${width.inner}`)
   await page.screenshot({ path: `${shotDir}/sunogong-ai-feedback-student-360.png`, fullPage: true })
@@ -265,12 +279,24 @@ try {
   const firstText = await firstCard.innerText()
   check('4 관리자: 맨 위 카드가 🙋 질문', firstText.includes(MEMO_CONFUSED), firstText.split('\n')[0])
   check('4 관리자: 붉은 표시 「선생님 확인 필요」', (await firstCard.locator('[data-admin-question-flag="needs-teacher"]').count()) === 1)
-  const plainCard = adminCards.filter({ hasText: MEMO_PLAIN }).first()
-  check('4 관리자: 표시 없는 카드에 붉은 표시 없음', (await plainCard.locator('[data-admin-question-flag="needs-teacher"]').count()) === 0)
-  const plainState = await plainCard.locator('[data-admin-question-state]').first().getAttribute('data-admin-question-state')
+  const plain2Card = adminCards.filter({ hasText: MEMO_PLAIN2 }).first()
+  check('4 관리자: 표시 없는 카드에 붉은 표시 없음', (await plain2Card.locator('[data-admin-question-flag="needs-teacher"]').count()) === 0)
+  const plainState = await plain2Card.locator('[data-admin-question-state]').first().getAttribute('data-admin-question-state')
   check('4 관리자: 표시 없는 카드는 「답변 대기」', plainState === 'waiting', plainState ?? '')
   const mainState = await firstCard.locator('[data-admin-question-state]').first().getAttribute('data-admin-question-state')
   check('4 관리자: 🙋 카드 상태값', mainState === 'needs_teacher', mainState ?? '')
+  /* 😊 카드는 초록 표시가 붙고, 표시 없는 카드보다 아래에 온다 */
+  const understoodCard = adminCards.filter({ hasText: MEMO_PLAIN }).first()
+  check('4 관리자: 😊 카드에 초록 표시 「AI 풀이로 이해됨」', (await understoodCard.locator('[data-admin-question-flag="ai-understood"]').count()) === 1)
+  const understoodState = await understoodCard.locator('[data-admin-question-state]').first().getAttribute('data-admin-question-state')
+  check('4 관리자: 😊 카드 상태값', understoodState === 'ai_understood', understoodState ?? '')
+  const orderText = await adminCards.allInnerTexts()
+  const indexOf = (memo) => orderText.findIndex((text) => text.includes(memo))
+  check(
+    '4 관리자: 순서(🙋 → 표시 없음 → 😊)',
+    indexOf(MEMO_CONFUSED) < indexOf(MEMO_PLAIN2) && indexOf(MEMO_PLAIN2) < indexOf(MEMO_PLAIN),
+    `${indexOf(MEMO_CONFUSED)} / ${indexOf(MEMO_PLAIN2)} / ${indexOf(MEMO_PLAIN)}`,
+  )
   const scopeChips = admin.locator('[data-admin-waiting-scope-chip]')
   check('4 관리자: 답변 대기 안에 🙋/😊 칩', (await scopeChips.count()) === 3)
   const needsChipText = await admin.locator('[data-admin-waiting-scope-chip="needs"]').first().innerText().catch(() => '')
@@ -279,6 +305,8 @@ try {
   await admin.waitForTimeout(900)
   const understoodOnly = await adminCards.count()
   check('4 관리자: 😊 칩을 누르면 해당 카드만', understoodOnly === 1, `${understoodOnly}장`)
+  const understoodOnlyText = await adminCards.first().innerText()
+  check('4 관리자: 😊 칩 결과가 이해됨 카드', understoodOnlyText.includes(MEMO_PLAIN))
   await admin.locator('[data-admin-waiting-scope-chip="needs"]').first().click()
   await admin.waitForTimeout(900)
   const needsOnly = await adminCards.first().innerText()
