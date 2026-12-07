@@ -2454,6 +2454,8 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 보조선은 먼저 한 줄로 밝히기', prompt.includes('먼저 한 줄로 밝힌 뒤'), true)
   eq('AI 프롬프트: 보조선 예시', prompt.includes('AQ를 연장해 BC와 만나는 점 S를 잡을게'), true)
   eq('AI 프롬프트: 보조선도 배운 개념만', prompt.includes('보조선을 그려도 고른 과정까지 배운 개념만 쓴다'), true)
+  eq('AI 프롬프트: 좌표로 우회 금지', prompt.includes('좌표를 새로 잡아 푸는 방법은 쓰지 마'), true)
+  eq('AI 프롬프트: 보조선은 닮은·이등변삼각형 쪽', prompt.includes('닮은 삼각형이나 이등변삼각형을 만드는 보조선을 먼저'), true)
   eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
 }
 eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
