@@ -35,7 +35,8 @@ const imageOf = (file) => readFileSync(new URL(`./fixtures/${file}`, import.meta
 const HONORIFIC = /(합니다|입니다|됩니다|해요|세요|십시오|ㅂ니다)/
 const MARKDOWN = /(\*\*|^#{1,6}\s)/m
 
-const cases = [
+const only = (process.argv[3] ?? '').trim()
+const allCases = [
   {
     name: '(A) 중2-2 — 각의 이등분선 + 피타고라스',
     curriculum: '중2-2',
@@ -87,6 +88,7 @@ const cases = [
     mustMention: [/답:/, /스스로 확인:/],
   },
 ]
+const cases = only ? allCases.filter((item) => item.name.includes(only)) : allCases
 
 const countAll = async () => {
   const questions = await supabase.from('study_questions').select('*', { count: 'exact', head: true })
