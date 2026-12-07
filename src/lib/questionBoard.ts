@@ -8,7 +8,11 @@ import { formatDateKo, kstDateString, kstTimeString } from './time'
 /** 질문 메모 한 줄 최대 글자 수 (DB check 와 같다) */
 export const QUESTION_MEMO_MAX = 200
 /** 선오공이 답변 최대 글자 수 (DB check 와 같다) */
-export const QUESTION_ANSWER_MAX = 2000
+/**
+ * 선생님 답변 글 최대 길이 — DB check(study_questions_answer_len)와 같다.
+ * AI 풀이(최대 8,000자)를 「AI 답변으로 완료」로 그대로 옮겨 담을 수 있어야 해서 8,000자다 (2026-12-07).
+ */
+export const QUESTION_ANSWER_MAX = 8000
 /** 답변을 단 뒤 며칠이 지나면 질문 사진·영상을 정리할지 (기본 7일) */
 export const QUESTION_RETENTION_DAYS = 7
 
@@ -45,6 +49,14 @@ export function isUnreadAnswer(question: StudyQuestion): boolean {
 /** '답변 대기' / '답변 완료' */
 export function answerStateLabel(question: StudyQuestion): string {
   return isAnswered(question) ? '답변 완료' : '답변 대기'
+}
+
+/**
+ * 관리자가 「✅ AI 답변으로 완료」를 누를 수 있는 질문인지 — 아직 답변 대기이고 AI 풀이가 있을 때.
+ * (이미 답변을 단 질문은 답변 수정으로 다룬다)
+ */
+export function canCompleteWithAi(question: StudyQuestion): boolean {
+  return !isAnswered(question) && Boolean(question.ai_answer && question.ai_answer.trim())
 }
 
 export function filterQuestions(list: StudyQuestion[], filter: QuestionFilter): StudyQuestion[] {

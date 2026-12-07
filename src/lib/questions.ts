@@ -388,6 +388,38 @@ export async function answerQuestion(
   return { ok: true, data: data as StudyQuestion }
 }
 
+/**
+ * 「✅ AI 답변으로 완료」 — 관리자가 확인한 AI 풀이를 그대로 선생님 답변으로 옮겨 답변 완료로 만든다.
+ *  · AI 풀이가 비어 있거나 이미 답변을 단 질문이면 막는다.
+ *  · 친구들의 질문방에는 올리지 않는다(공개는 답변 수정에서 직접 고른다).
+ */
+export async function completeWithAiAnswer(
+  question: StudyQuestion,
+  aiAnswer: string,
+): Promise<ApiResult<StudyQuestion>> {
+  if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
+  const answer = normalizeAnswer(aiAnswer)
+  if (!answer) return fail('AI 풀이가 비어 있어 답변으로 옮길 수 없어요.')
+  if (question.answered_at) return fail('이미 답변을 단 질문이에요.')
+
+  const now = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('study_questions')
+    .update({
+      answer,
+      answered_at: now,
+      answered_by: '선오공이',
+      student_read_at: null,
+      updated_at: now,
+    })
+    .eq('id', question.id)
+    .select('*')
+    .single()
+
+  if (error) return fail(describeQuestionError(error.message))
+  return { ok: true, data: data as StudyQuestion }
+}
+
 /** 질문 삭제 — 질문 사진과 답변 사진/동영상도 함께 지운다 */
 export async function deleteQuestion(question: StudyQuestion): Promise<ApiResult<null>> {
   const res = await run<null>(() => supabase.from('study_questions').delete().eq('id', question.id))

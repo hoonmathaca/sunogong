@@ -947,7 +947,7 @@ create table if not exists public.study_questions (
   ai_model          text,
   ai_started_at     timestamptz,
   constraint study_questions_memo_len   check (memo is null or length(memo) <= 200),
-  constraint study_questions_answer_len check (answer is null or length(answer) <= 2000),
+  constraint study_questions_answer_len check (answer is null or length(answer) <= 8000),
   constraint study_questions_room_title_len
     check (room_title is null or length(btrim(room_title)) between 1 and 40),
   constraint study_questions_curriculum_len

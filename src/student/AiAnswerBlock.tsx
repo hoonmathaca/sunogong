@@ -72,6 +72,19 @@ export function AiAnswerBlock({
     onSaved?.(question.id, res.data.answer, res.data.answeredAt)
   }
 
+  /* 선생님이 「AI 답변으로 완료」한 질문 — 선생님 답변 칸에 같은 글이 이미 보이므로 두 번 보여 주지 않는다 */
+  const teacherAnswer = (question.answer ?? '').trim()
+  if (answer && teacherAnswer && teacherAnswer === answer) {
+    return (
+      <div
+        data-ai-answer-adopted={question.id}
+        className="mx-3 mb-3 rounded-2xl border border-[#1D4A9B]/10 bg-[#F7FAFF] px-3 py-2 text-[10.5px] font-semibold leading-snug text-[#1D4A9B]/70"
+      >
+        🤖 이 풀이는 AI가 쓰고 선생님이 확인해서 답변으로 보냈어요. ⚠️ {AI_DISCLAIMER}
+      </div>
+    )
+  }
+
   if (answer) {
     return (
       <div

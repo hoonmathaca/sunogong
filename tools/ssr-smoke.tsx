@@ -18,6 +18,7 @@ import { LiveSessionRow } from '../src/admin/LiveSessionRow'
 import { EndStudyModal } from '../src/admin/EndStudyModal'
 import type { AdminLiveSession } from '../src/lib/kintoun'
 import { QuestionsPanel } from '../src/admin/QuestionsPanel'
+import { AiAnswerBox } from '../src/admin/AiAnswerBox'
 import { PushNotifyPanel } from '../src/admin/PushNotifyPanel'
 import { RankingPanel } from '../src/admin/RankingPanel'
 import { ADMIN_TAB_ORDER } from '../src/lib/adminSwipe'
@@ -73,6 +74,20 @@ if (typeof globalThis.localStorage === 'undefined') {
     },
   } as Storage
 }
+
+/** 관리자 카드의 긴 AI 풀이 (끝까지 보이는지 확인용 — 마지막 줄이 잘리면 안 된다) */
+const LONG_AI_ANSWER = [
+  '구하는 것: 사다리꼴 ABCD에서 EF의 길이',
+  '',
+  '1단계: 대각선 AC를 긋고, AC와 EF가 만나는 점을 G라고 합니다.',
+  '2단계: 삼각형 ABC에서 EG는 BC와 평행하므로 AE : EB = 1 : 2 를 그대로 씁니다.',
+  '3단계: EG = BC × 1/3 = 6 × 1/3 = 2cm 입니다.',
+  '4단계: 삼각형 ACD에서 GF는 AD와 평행하므로 AD의 2/3 입니다.',
+  '5단계: GF = 3 × 2/3 = 2cm 입니다.',
+  '답: EF = EG + GF = 4cm',
+  '',
+  '스스로 확인: EG + GF 가 4cm 인지, AE : EB 와 DF : FC 비가 같은지 보세요.',
+].join('\n')
 
 const student: Student = {
   id: '006f733f-98c3-45d0-a152-3518f1fff1b7',
@@ -717,6 +732,34 @@ const cases: [string, () => JSX.Element][] = [
     ),
   ],
   [
+    'AiAnswerBlock(선생님이 AI 답변으로 완료)',
+    () => (
+      <AiAnswerBlock
+        question={{
+          id: 'ai-3',
+          student_id: student.id,
+          memo: '사다리꼴 문제',
+          image_path: 'verify/ai3.jpg',
+          answer: '1단계. 대각선 AC를 긋습니다.\n2단계. 삼각형 두 개로 나눕니다.\n답: 4cm',
+          answer_media_path: null,
+          answered_at: '2026-12-07T11:20:00Z',
+          answered_by: '선오공이',
+          student_read_at: null,
+          created_at: '2026-12-07T11:15:00Z',
+          updated_at: '2026-12-07T11:20:00Z',
+          curriculum: '중2-2',
+          ai_answer: '1단계. 대각선 AC를 긋습니다.\n2단계. 삼각형 두 개로 나눕니다.\n답: 4cm',
+          ai_answered_at: '2026-12-07T11:16:00Z',
+          ai_model: 'claude-haiku-5-5',
+        }}
+      />
+    ),
+  ],
+  [
+    'AiAnswerBox(긴 AI 풀이 — 관리자)',
+    () => <AiAnswerBox text={LONG_AI_ANSWER} answeredAt="2026-12-07T11:16:00Z" />,
+  ],
+  [
     'LiveKintounStrip(세션 있음)',
     () => <LiveKintounStrip studentId={student.id} sessionId="run-homework" sessionStatus="running" />,
   ],
@@ -972,6 +1015,8 @@ for (const [name, ok] of questionChecks) {
 const coursePickerHtml = rendered['CoursePicker(중1-2)'] ?? ''
 const aiDoneHtml = rendered['AiAnswerBlock(풀이 받음)'] ?? ''
 const aiAskHtml = rendered['AiAnswerBlock(아직 안 물어봄)'] ?? ''
+const aiAdoptedHtml = rendered['AiAnswerBlock(선생님이 AI 답변으로 완료)'] ?? ''
+const aiBoxHtml = rendered['AiAnswerBox(긴 AI 풀이 — 관리자)'] ?? ''
 const aiChecks: [string, boolean][] = [
   ['AI: 질문 폼에 과정 고르기', askHtml.includes('어떤 과정 문제인가요?') && askHtml.includes('data-course-picker')],
   ['AI: 학년(초1) 기본 과정이 골라져 있음', askHtml.includes('data-course-selected="초1-2"')],
@@ -989,6 +1034,11 @@ const aiChecks: [string, boolean][] = [
   ['AI: 풀이 밑에 꼭 안내 문구', aiDoneHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
   ['AI: 풀이가 있으면 버튼 없음', !aiDoneHtml.includes('data-ai-ask')],
   ['AI: 풀이가 없으면 안내 없음', !aiAskHtml.includes('data-ai-answer')],
+  ['AI: 선생님이 AI 답변으로 완료하면 풀이 칸 중복 없음', aiAdoptedHtml.includes('data-ai-answer-adopted="ai-3"') && !aiAdoptedHtml.includes('data-ai-answer="ai-3"')],
+  ['AI: 완료된 풀이에는 확인 문구', aiAdoptedHtml.includes('AI가 쓰고 선생님이 확인해서')],
+  ['AI: 관리자 풀이 칸은 기본 펼침', aiBoxHtml.includes('data-ai-box="true"') && aiBoxHtml.includes('data-ai-expanded="on"')],
+  ['AI: 관리자 칸에 풀이 끝까지 보임', aiBoxHtml.includes('스스로 확인: EG + GF 가 4cm 인지')],
+  ['AI: 관리자 칸 접기 버튼·글자 수', aiBoxHtml.includes('data-ai-toggle="collapse"') && aiBoxHtml.includes(`data-ai-chars="${LONG_AI_ANSWER.length}"`)],
 ]
 for (const [name, ok] of aiChecks) {
   if (!ok) failed += 1

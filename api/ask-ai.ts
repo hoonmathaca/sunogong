@@ -157,7 +157,8 @@ function buildAiSystemPrompt(course: string): string {
     '4. 맨 끝에 "스스로 확인: …" 한 줄로 검산 방법을 알려 준다.',
     '5. 사진이 흐리거나 문제가 잘 안 보이면 추측해서 풀지 말고, 안 보이는 부분을 말하고 다시 찍어 달라고 한다.',
     '6. 확실하지 않은 부분은 "여기는 확인이 필요해요"라고 표시한다. (AI 답변은 틀릴 수 있다)',
-    '7. 한국어로, 학생이 바로 읽을 수 있게 쉽게 쓴다. 이모지는 쓰지 않는다. 1,200자 안쪽으로 쓴다.',
+    '7. 한국어로, 학생이 바로 읽을 수 있게 쉽게 쓴다. 이모지는 쓰지 않는다. 3~5단계로 간단히 쓰고 1,500자 안쪽으로 쓴다.',
+    '10. 답과 "스스로 확인:"까지 반드시 다 쓰고, 문장을 중간에 끊지 않는다. 길어져도 끝까지 쓴다.',
     '8. 별표(**)같은 마크다운 기호나 표는 쓰지 않는다. 단계 이름은 "1단계:"처럼 글자로만 쓴다.',
     '9. 초등 과정이면 x 같은 문자 대신 □로 써서 설명한다. 학생이 쓴 문자를 그대로 쓰지 않는다.',
   ].join('\n')
@@ -209,7 +210,9 @@ declare const fetch: (
 const AI_MODEL = 'claude-haiku-5-5'
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2023-06-01'
-const MAX_TOKENS = 1600
+const MAX_TOKENS = 4096
+/** 한 번에 다 못 쓴 경우(stop_reason=max_tokens) 이어서 쓰는 횟수 — 4,096 토큰이면 지침(1,500자)의 두 배가 넘는다 */
+const MAX_CONTINUATIONS = 1
 /** 한 질문의 풀이는 이만큼까지 (DB check 와 같다) */
 const ANSWER_MAX = 8000
 /** 학생 한 명이 하루에 받을 수 있는 AI 풀이 수 */
@@ -431,14 +434,21 @@ async function fetchQuestionImage(
 interface AnthropicResponse {
   content?: Array<{ type?: string; text?: string }>
   error?: { type?: string; message?: string }
+  /** 'end_turn' 이면 끝까지 쓴 것, 'max_tokens' 이면 한도에서 끊긴 것 */
+  stop_reason?: string | null
 }
 
-async function askClaude(input: {
+interface AnthropicMessage {
+  role: 'user' | 'assistant'
+  content: string | Array<Record<string, unknown>>
+}
+
+/** Claude 한 번 호출 — 쓴 글과 멈춘 이유를 돌려준다 */
+async function callClaude(input: {
   apiKey: string
   system: string
-  userText: string
-  image: { data: string; mediaType: string }
-}): Promise<string> {
+  messages: AnthropicMessage[]
+}): Promise<{ text: string; stopReason: string }> {
   const response = await fetch(ANTHROPIC_URL, {
     method: 'POST',
     headers: {
@@ -450,18 +460,7 @@ async function askClaude(input: {
       model: AI_MODEL,
       max_tokens: MAX_TOKENS,
       system: input.system,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'image',
-              source: { type: 'base64', media_type: input.image.mediaType, data: input.image.data },
-            },
-            { type: 'text', text: input.userText },
-          ],
-        },
-      ],
+      messages: input.messages,
     }),
   })
   const text = await response.text()
@@ -477,10 +476,49 @@ async function askClaude(input: {
   }
   const answer = (parsed?.content ?? [])
     .filter((block) => block?.type === 'text' && typeof block.text === 'string')
-    .map((block) => (block.text ?? '').trim())
+    .map((block) => block.text ?? '')
     .filter(Boolean)
-    .join('\n\n')
-  return answer.trim()
+    .join('')
+  return { text: answer, stopReason: (parsed?.stop_reason ?? '').trim() }
+}
+
+/**
+ * 풀이를 끝까지 쓴다.
+ *  · 한도(max_tokens)에서 끊기면 끊긴 데까지를 assistant 로 되돌려 주고 이어서 쓰게 한다(입력 토큰만 늘고 과금은 조금).
+ *  · 이어 써도 또 끊기면 truncated=true 로 알려서, **잘린 글을 저장하지 않게** 한다.
+ */
+async function askClaude(input: {
+  apiKey: string
+  system: string
+  userText: string
+  image: { data: string; mediaType: string }
+}): Promise<{ answer: string; truncated: boolean }> {
+  const first: AnthropicMessage = {
+    role: 'user',
+    content: [
+      {
+        type: 'image',
+        source: { type: 'base64', media_type: input.image.mediaType, data: input.image.data },
+      },
+      { type: 'text', text: input.userText },
+    ],
+  }
+
+  let answer = ''
+  let stopReason = ''
+  for (let round = 0; round <= MAX_CONTINUATIONS; round += 1) {
+    /* 끊긴 글을 assistant 로 넣으면 그 다음부터 이어서 쓴다 (끝 공백은 떼어야 한다) */
+    const messages: AnthropicMessage[] =
+      round === 0 || !answer
+        ? [first]
+        : [first, { role: 'assistant', content: answer.replace(/[ \t\n]+$/, '') }]
+    const result = await callClaude({ apiKey: input.apiKey, system: input.system, messages })
+    answer = answer ? answer + result.text : result.text
+    stopReason = result.stopReason
+    if (stopReason !== 'max_tokens') break
+  }
+
+  return { answer: answer.trim(), truncated: stopReason === 'max_tokens' }
 }
 
 /* ------------------------------------------------------------------ */
@@ -504,6 +542,7 @@ const MESSAGES: Record<string, string> = {
   ai_rate: 'AI가 잠깐 붐비네요. 1분 뒤 다시 시도해 주세요.',
   ai_failed: 'AI 풀이를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   ai_empty: 'AI가 풀이를 쓰지 못했어요. 문제를 다시 찍어 올려 주세요.',
+  ai_truncated: '풀이가 길어 끝까지 쓰지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   save_failed: '풀이는 만들었지만 저장하지 못했어요. 다시 시도해 주세요.',
 }
 
@@ -611,9 +650,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return
     }
 
-    let answer = ''
+    let result: { answer: string; truncated: boolean } = { answer: '', truncated: false }
     try {
-      answer = await askClaude({
+      result = await askClaude({
         apiKey,
         system: buildAiSystemPrompt(course),
         userText: buildAiUserText(course, question.memo),
@@ -627,12 +666,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return
     }
 
-    if (!answer) {
+    if (!result.answer) {
       fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
       return
     }
+    /* 끝까지 쓰지 못한 풀이는 저장하지 않는다 (학생이 중간에서 끊긴 답을 보지 않게) */
+    if (result.truncated) {
+      console.warn('[sunogong] AI 풀이가 한도에서 또 끊겨 저장하지 않습니다:', result.answer.length)
+      await releaseClaim(questionId)
+      fail(res, 502, 'ai_truncated', MESSAGES.ai_truncated)
+      return
+    }
+    const answer = result.answer
     const saved = trimAiAnswer(answer, ANSWER_MAX)
     if (!saved) {
+      await releaseClaim(questionId)
       fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
       return
     }

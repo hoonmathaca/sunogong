@@ -8,6 +8,7 @@ import * as questionsApi from '../lib/questions'
 import {
   ANSWER_MEDIA_ACCEPT,
   answerStateLabel,
+  canCompleteWithAi,
   countUnanswered,
   filterQuestions,
   formatQuestionTime,
@@ -36,6 +37,7 @@ import {
   roomBadgeText,
 } from '../lib/questionRoom'
 import type { StudyQuestion } from '../lib/types'
+import { AiAnswerBox } from './AiAnswerBox'
 import { DragonballAskRow, DragonballPillButton, DragonballSendBar, useDragonballSend } from './DragonballSend'
 import { PushNotifyPanel } from './PushNotifyPanel'
 import { AdminSection, EmptyBlock, ErrorBlock, LoadingBlock } from './ui'
@@ -83,6 +85,10 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
   const [editorError, setEditorError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<StudyQuestion | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  /* ✅ AI 답변으로 완료 — 확인 창을 거쳐 AI 풀이를 선생님 답변으로 옮긴다 (2026-12-07) */
+  const [completing, setCompleting] = useState<StudyQuestion | null>(null)
+  const [completeBusy, setCompleteBusy] = useState(false)
+  const [completeError, setCompleteError] = useState<string | null>(null)
   const [cleanupCount, setCleanupCount] = useState<number | null>(null)
   const [cleanupOpen, setCleanupOpen] = useState(false)
   const [cleanupBusy, setCleanupBusy] = useState(false)
@@ -239,6 +245,31 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
         ? '답변을 저장했어요. 친구들의 질문방에 올렸어요.'
         : '답변을 저장했어요. 이 답변은 친구들에게 가렸어요.',
     )
+  }
+
+  const completeWithAi = async () => {
+    if (!completing || completeBusy) return
+    const aiAnswer = (completing.ai_answer ?? '').trim()
+    if (!aiAnswer) {
+      setCompleteError('AI 풀이가 비어 있어 답변으로 옮길 수 없어요.')
+      return
+    }
+    setCompleteBusy(true)
+    setCompleteError(null)
+    const res = await questionsApi.completeWithAiAnswer(completing, aiAnswer)
+    setCompleteBusy(false)
+    if (!res.ok) {
+      setCompleteError(res.error)
+      return
+    }
+    const saved = res.data
+    setQuestions((prev) => {
+      const next = sortQuestionsForAdmin(prev.map((item) => (item.id === saved.id ? mergeQuestion(item, saved) : item)))
+      onUnansweredChange?.(countUnanswered(next))
+      return next
+    })
+    setCompleting(null)
+    showToast('AI 답변으로 답변 완료했어요. 학생 화면에 선생님 답변으로 보여요.')
   }
 
   const removeQuestion = async () => {
@@ -573,17 +604,7 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                   ) : null}
 
                   {question.ai_answer ? (
-                    <div className="mx-3 mt-2 rounded-xl border border-[#1D4A9B]/10 bg-[#EEF4FF] p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] font-bold text-[#1D4A9B]">🤖 AI 선오공이 풀이 (학생이 참고했어요)</p>
-                        <p className="text-[10px] font-semibold text-[#1D4A9B]/45">
-                          {formatQuestionTime(question.ai_answered_at)}
-                        </p>
-                      </div>
-                      <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-[12px] leading-relaxed text-navy/70">
-                        {question.ai_answer}
-                      </p>
-                    </div>
+                    <AiAnswerBox text={question.ai_answer} answeredAt={question.ai_answered_at ?? null} />
                   ) : null}
 
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 px-3.5 pb-3">
@@ -603,6 +624,19 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                     >
                       {answeredNow ? '답변 수정' : '답변 달기'}
                     </button>
+                    {canCompleteWithAi(question) ? (
+                      <button
+                        type="button"
+                        data-ai-complete={question.id}
+                        onClick={() => {
+                          setCompleteError(null)
+                          setCompleting(question)
+                        }}
+                        className="rounded-xl bg-[#1D4A9B] px-3 py-1.5 text-[11.5px] font-bold text-white transition active:scale-[0.99]"
+                      >
+                        ✅ AI 답변으로 완료
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => setDeleting(question)}
@@ -837,6 +871,57 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
               저장하면 학생 홈의 <strong>선오공에게 질문하기</strong>에 <strong>새 답변</strong> 배지가 뜨고, 답변 완료
               7일 뒤에는 질문 사진·영상과 함께 자동으로 정리돼요(질문방에서도 내려가요).
             </p>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* ✅ AI 답변으로 완료 — 확인 창 */}
+      <Modal
+        open={Boolean(completing)}
+        title="AI 답변으로 답변 완료할까요?"
+        description={
+          completing
+            ? `${questionStudent(completing).name} 학생 · ${formatQuestionTime(completing.created_at)}`
+            : undefined
+        }
+        onClose={() => (completeBusy ? undefined : setCompleting(null))}
+        wide
+        footer={
+          <>
+            <button type="button" className="btn-outline" onClick={() => setCompleting(null)} disabled={completeBusy}>
+              취소
+            </button>
+            <button type="button" className="btn-navy" data-ai-complete-confirm="true" onClick={() => void completeWithAi()} disabled={completeBusy}>
+              {completeBusy ? (
+                <span className="inline-flex items-center gap-2">
+                  <Spinner className="h-5 w-5 border-white/40 border-t-white" />
+                  저장 중…
+                </span>
+              ) : (
+                '답변 완료'
+              )}
+            </button>
+          </>
+        }
+      >
+        {completing ? (
+          <div className="space-y-2.5">
+            <p className="rounded-xl bg-blue-soft/60 px-3 py-2 text-[12.5px] leading-relaxed text-navy/70">
+              아래 AI 풀이를 그대로 선생님 답변으로 보내고 <strong className="text-navy">답변 완료</strong>로 바꿔요.
+              학생 화면에 선오공이 답변으로 보이고 「새 답변」 배지가 떠요.
+            </p>
+            <p className="rounded-xl bg-[#F5F0FF] px-3 py-2 text-[11.5px] leading-relaxed text-[#4A28A0]/80">
+              친구들의 질문방에는 올라가지 않아요. 공개하려면 「답변 수정」에서 제목·공개를 켜면 돼요.
+            </p>
+            <div className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-blue-line bg-white px-3 py-2.5 text-[12.5px] leading-relaxed text-navy/80">
+              {(completing.ai_answer ?? '').trim()}
+            </div>
+            <p className="text-right text-[10.5px] font-semibold text-navy/40 tabular">
+              AI 풀이 {(completing.ai_answer ?? '').trim().length}자
+            </p>
+            {completeError ? (
+              <div className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-500">{completeError}</div>
+            ) : null}
           </div>
         ) : null}
       </Modal>

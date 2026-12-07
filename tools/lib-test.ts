@@ -96,6 +96,7 @@ import {
   answerBannerQuestionLine,
   answerMediaPath,
   answerStateLabel,
+  canCompleteWithAi,
   cleanupCutoffIso,
   countUnanswered,
   countUnreadAnswers,
@@ -113,6 +114,7 @@ import {
   normalizeAnswer,
   normalizeMemo,
   parseAutoCleanup,
+  QUESTION_ANSWER_MAX,
   QUESTION_MEMO_MAX,
   questionImagePath,
   questionStudent,
@@ -2391,7 +2393,37 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
   eq('AI: 서버에 하루 한도가 있다', serverSource.includes(`DAILY_LIMIT = ${AI_DAILY_LIMIT}`), true)
   eq('AI: 서버 풀이 길이 제한이 앱과 같다', serverSource.includes(`ANSWER_MAX = ${AI_ANSWER_MAX}`), true)
   eq('AI: 서버가 사진 다시 찍기 안내', serverSource.includes('다시 찍어'), true)
+  eq('AI: 서버 풀이 한도가 넉넉하다(4,096)', serverSource.includes('const MAX_TOKENS = 4096'), true)
+  eq('AI: 서버가 끊김(stop_reason)을 본다', serverSource.includes('stop_reason') && serverSource.includes("'max_tokens'"), true)
+  eq('AI: 서버가 끊기면 이어 쓴다', serverSource.includes('MAX_CONTINUATIONS') && serverSource.includes("role: 'assistant'"), true)
+  eq('AI: 서버는 끊긴 풀이를 저장하지 않는다', serverSource.includes('ai_truncated'), true)
+  eq('AI: 끊긴 풀이 안내 말', serverSource.includes('끝까지 쓰지 못했어요'), true)
   eq('AI: 서버가 이모지 금지', serverSource.includes('이모지는 쓰지 않는다'), true)
+  eq('AI 프롬프트: 끝까지 쓰고 끊지 않기', buildAiSystemPrompt('중1-2').includes('문장을 중간에 끊지 않는다'), true)
+}
+
+/* ✅ 관리자 「AI 답변으로 완료」 — 답변 대기 + AI 풀이가 있을 때만 (2026-12-07) */
+{
+  const base = {
+    id: 'q1',
+    student_id: 's1',
+    memo: null,
+    image_path: 'p.jpg',
+    answer: null,
+    answer_media_path: null,
+    answered_at: null,
+    answered_by: null,
+    student_read_at: null,
+    created_at: '2026-12-07T11:15:00.000Z',
+    updated_at: '2026-12-07T11:15:00.000Z',
+  } as unknown as StudyQuestion
+  eq('AI 완료: 답변 대기 + AI 풀이 있음', canCompleteWithAi({ ...base, ai_answer: '1단계: …' }), true)
+  eq('AI 완료: AI 풀이 없음', canCompleteWithAi({ ...base, ai_answer: null }), false)
+  eq('AI 완료: AI 풀이 공백', canCompleteWithAi({ ...base, ai_answer: '   ' }), false)
+  eq('AI 완료: 이미 답변함', canCompleteWithAi({ ...base, ai_answer: '1단계', answered_at: '2026-12-07T12:00:00.000Z' }), false)
+  eq('AI 완료: 선생님 답변 글만 있음', canCompleteWithAi({ ...base, ai_answer: '1단계', answer: '직접 쓴 답' }), false)
+  eq('답변 길이 한도는 AI 풀이(8,000자)와 같다', QUESTION_ANSWER_MAX, AI_ANSWER_MAX)
+  eq('답변 길이 한도 8,000', QUESTION_ANSWER_MAX, 8000)
 }
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */
