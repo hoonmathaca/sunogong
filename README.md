@@ -1411,3 +1411,52 @@ select public.cleanup_stale_study_sessions();
 - 스크린샷(`screenshots/`): `sunogong-modal-back-1-before.png`(창에 123 — 앞의 0 없이) · `sunogong-modal-back-2-closed.png`(뒤로가기 한 번 → 홈) · `sunogong-modal-back-3-timer.png`(숙제 제출 창 닫힌 타이머).
 - 검증용 학생·기록·세션·제출은 모두 지워 **남은 데이터 0건**(학생 58명·오늘 세션 44건·기록 21건은 실제 사용분 그대로, `ZZ·검증` 이름 0건).
 - 남은 것: 앱이 메모리 부족으로 **스스로 새로고침(튕김)** 되는 경우는 숙제 사진·문제 수 초안(`save_homework_draft`)이 이어받지만, 홈의 학원 문제 수 수정 창은 입력값을 서버에 저장하지 않아 새로고침되면 다시 눌러야 한다(지금 기록 값으로 다시 열림). 필요하면 이 창도 초안을 남길 수 있다.
+
+## 35. 🤖 과정 선택 + Claude Haiku 5.5 AI 질문 답변 (2026-12-07)
+
+원장님 지시: **「선오공에 과정 선택 + AI 질문 답변 기능 넣자」** — 질문할 때 학기/과정(예: 중1-2)을 고르고, **🤖 AI에게 물어보기**를 누르면 **Claude Haiku 5.5**(`claude-haiku-5-5`)가 그 과정 범위 안에서만 단계별 풀이를 써 주게. 훈출(hoonmath-app)은 건드리지 않고 선오공 단독으로.
+
+### 35-1. API 키 확인 (가장 먼저)
+- 전달받은 `sk-ant-usr-…` 키로 `POST https://api.anthropic.com/v1/messages` `{"model":"claude-haiku-5-5","max_tokens":16}` → **HTTP 200**, `Hi there! How can I help you today?` 응답. 모델 `claude-haiku-5-5` 그대로 사용 가능(폴백 `claude-haiku-4-5` 필요 없었음).
+- 키는 **Vercel 프로젝트 `sunogong` 의 Production 환경변수 `ANTHROPIC_API_KEY`(Secret)** 로만 등록했다. 저장소·브라우저 번들(`VITE_*`)·README 어디에도 키 원문이 없다(`grep sk-ant-` 0건).
+
+### 35-2. DB — 기존 계약을 깨지 않고 칸 다섯 개만 추가
+`supabase/migrate-2026-12-07-ai-answer.sql` (운영 DB `qdzlenhmhszdsnygslhp` 에 실행 완료 · `schema.sql` 도 같은 내용으로 갱신)
+- `curriculum text` · `ai_answer text` · `ai_answered_at timestamptz` · `ai_model text` · `ai_started_at timestamptz` — 전부 nullable 이라 **훈출의 `study_questions` 읽기/쓰기·`set_question_room` RPC 계약은 그대로**다.
+- 제약: `study_questions_curriculum_len`(1~40자) · `study_questions_ai_answer_len`(≤8,000자). 인덱스: `study_questions_ai_day_idx (student_id, ai_answered_at desc)` — 학생 1일 한도 셀 때.
+- `ai_started_at` 은 **중복 호출 잠금**: 풀이를 만드는 동안 값이 있고(90초 지나면 풀림), 저장하면 지운다. 같은 질문을 두 창에서 눌러도 API 는 한 번만 부른다.
+
+### 35-3. 화면
+- **과정 고르기** (`src/lib/curriculum.ts` · `src/student/CoursePicker.tsx`): 초등 12 · 중등 6 · 고등 7 = **25개 과정**(초1-1~초6-2, 중1-1~중3-2, 공통수학1·2, 대수, 미적분1·2, 확률과 통계, 기하). 초·중·고 탭 + 과정 칩.
+  - 학생 학년·지금 학기로 기본 과정을 미리 골라 둔다(3~8월 1학기, 9~2월 2학기 / 고1 공통수학1·2, 고2 대수·미적분1, 고3 미적분2·확률과 통계). 예: 중1 · 12월 → **중1-2**. 선행·복습 학생은 탭을 옮겨 톡 바꾼다.
+  - 질문을 올릴 때 `curriculum` 이 함께 저장된다(훈출 DB 에도 남는다).
+- **🤖 AI에게 물어보기** (`src/student/AiAnswerBlock.tsx`): 질문 카드마다, 그리고 **올린 직후 그 자리**(타이머 화면 질문 창 포함)에 버튼이 있다. 누르면 "풀이를 쓰고 있어요…" → 받은 풀이를 파란 칸(`AI 선오공이의 풀이`)으로 보여 준다. 받은 풀이는 아래 「내 질문」 카드에도 바로 나타난다.
+- **안내 문구**: 「AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.」를 질문 폼·버튼 밑·받은 풀이 밑에 항상 보여 준다.
+- **선생님 답변은 그대로**: `👨‍🏫 선생님께 올리기`(질문 올리기)와 선생님 답변(선오공이) 칸이 먼저 보이고, AI 풀이는 그 아래 다른 칸이다. 관리자 질문함에서도 카드에 과정 배지와 「🤖 AI 선오공이 풀이 (학생이 참고했어요)」가 함께 보인다(답변 달기·수정은 예전 그대로).
+- 모달/뒤로가기 스택·IME 한글 입력·360px 레이아웃은 그대로 두었다(새 화면 없이 기존 질문 화면 안에만 붙였다).
+
+### 35-4. 서버 — `api/ask-ai.ts` (Vercel 서버리스, POST)
+1. `{questionId}` 검증(uuid) → `study_questions` 읽기 → **`ai_answer` 가 이미 있으면 그대로 돌려준다(캐시, API 재호출 없음)**.
+2. **하루 한도 30개**(학생별, 한국 시간 0시 기준) · 90초 잠금(`ai_started_at`)으로 동시 호출 방어.
+3. 비공개 버킷 `question-images` 의 **서명 주소를 서버에서 만들어** 사진을 받아 온다(브라우저가 준 URL 을 믿지 않는다).
+4. Claude Haiku 5.5 에 **문제 사진 + 한 줄 메모 + 고른 과정**과 함께 지침을 보낸다:
+   - `[이 학생이 배운 범위]` / `[절대 쓰면 안 되는 것]` — 과정별 표(중1-2 → 연립일차방정식·이차방정식·피타고라스·삼각비·미적분 등 금지)
+   - 구하는 것 → 1단계·2단계(왜 그런지 한 줄) → 답 → 스스로 확인 · 사진이 안 보이면 다시 찍어 달라 · 확실치 않으면 표시 · 이모지·별표 금지 · 1,200자 안쪽
+5. 풀이를 `ai_answer·ai_answered_at·ai_model·curriculum` 에 저장하고 돌려준다. 오류는 학생이 읽는 한국어(준비 중·잠깐 붐빔·사진을 읽을 수 없음·하루 한도…)로.
+- ⚠️ Vercel 은 `api/` 함수를 파일 단위로만 올려서 `import '../src/lib/...'` 가 실행 때 `ERR_MODULE_NOT_FOUND` 로 죽는다(첫 배포에서 확인). 그래서 **`api/ask-ai.ts` 는 import 없이 자기 안에 과정 목록·범위·프롬프트를 둔다.** 앱 쪽(`src/lib/curriculum.ts`·`src/lib/aiAnswer.ts`)과 어긋나지 않았는지는 단위 테스트 「AI: 서버와 앱의 과정 목록이 같다」가 파일을 읽어 대조한다.
+
+### 35-5. 검증 (2026-12-07)
+- `npm run typecheck` · `npm run build` 통과. 단위 **866건**(+70 — 과정 기본값·학기 경계·묶음·저장 검증·과정별 범위 / AI 프롬프트·오류 말·한국 하루 시작·별표 제거·서버↔앱 과정 목록 대조), 화면 스모크 **327건**(+19 — 과정 고르기·AI 버튼·받은 풀이·안내 문구).
+- 실서비스 `https://sunogong.vercel.app` (**커밋 `fc22d97`**, 360×780 안드로이드 크롬) — `node tools/check-ai-answer.mjs` **29건 전부 통과**:
+  - 중1 학생 기본 과정 **중1-2** 가 미리 골라져 있고, 초·중·고 탭과 칩으로 **중2-1** 로 바꿨다가 되돌아온다
+  - 문제 사진(`2x + 3 = 11`) + 메모로 질문 → 과정 `중1-2` 저장 → 🤖 버튼 → **448자 풀이가 화면에** 나오고 「틀릴 수 있으니 참고용」 안내가 함께 보인다 · 아래 카드에도 바로 보인다
+  - DB `ai_answer`(381자)·`ai_answered_at`·`ai_model='claude-haiku-5-5'` 저장, **다시 부르면 `cached:true` 로 같은 시각의 풀이**(재과금 없음), 새로고침해도 그대로 · 360px 가로 넘침 없음 · 관리자 질문함에서도 과정·AI 풀이가 보이고 `답변 달기` 그대로
+  - 검증용 학생·질문·사진 **0건** 정리 확인
+- 과정 범위 확인 `node tools/check-ai-scope.mjs` **2건 통과**:
+  - 중1-2 에게 연립방정식 문제 → **연립방정식으로 풀지 않고** "연립일차방정식 풀이법을 배워야 정식으로 풀 수 있어요" 라며 중1 과정(값 넣어 확인)으로 풀이
+  - 초3-2 에게 `3x + 4 = 19` → **문자 대신 □**로, 덧셈·곱셈을 거꾸로 되돌리는 셈으로 풀이("아직 배우지 않은 방정식 방법 대신")
+- 스크린샷: `downloads/sunogong-ai-course-360.png`(과정 고르기) · `downloads/sunogong-ai-answer-360.png`(AI 풀이·안내·카드) · `downloads/sunogong-ai-posted-360.png` · `downloads/sunogong-ai-admin-1024.png`(관리자)
+- 남은 것 / 알아 둘 것
+  - 모델은 같은 문제라도 표현이 조금씩 달라진다(예: `3x` 를 "3번 곱한" 으로 쓴 적이 한 번 있음 — 답은 맞았지만 문장이 어색하다). 지침을 더 조여야 하면 시스템 프롬프트 8번 뒤에 문장 규칙을 붙이면 된다.
+  - 학생 1일 30개·한 번에 60초(Vercel Hobby 상한)로 묶어 두었다. 두 값을 바꾸려면 `api/ask-ai.ts` 의 `DAILY_LIMIT`, `config.maxDuration`.
+  - AI 풀이도 질문 정리(답변 7일 뒤)와 함께 사라진다(같은 줄).
