@@ -2396,6 +2396,28 @@ eq('AI 범위: 공통수학1 은 삼각함수 금지', courseScope('공통수학
 eq('AI 범위: 미적분1 은 미분 배움', courseScope('미적분1').knows.includes('미분'), true)
 eq('AI 범위: 모르는 과정은 중1 범위', courseScope('수학상').avoid.includes('연립일차방정식'), true)
 
+/* 2022 개정 교육과정 기준 (2026-12-08 전면 재작성) — 중2-2 피타고라스 사고 */
+eq('AI 범위 2022: 중2-2 는 피타고라스를 배움', courseScope('중2-2').knows.includes('피타고라스 정리'), true)
+eq('AI 범위 2022: 중2-2 는 피타고라스를 막지 않음', courseScope('중2-2').avoid.includes('피타고라스'), false)
+eq('AI 범위 2022: 중2-2 는 도형의 닮음·확률·경우의 수를 배움', ['도형의 닮음', '경우의 수', '확률'].filter((word) => !courseScope('중2-2').knows.includes(word)), [])
+eq('AI 범위 2022: 중2-1 은 피타고라스·닮음을 아직 안 배움', ['피타고라스', '도형의 닮음'].filter((word) => !courseScope('중2-1').avoid.includes(word)), [])
+eq('AI 범위 2022: 중2-1 은 피타고라스를 배움 아님', courseScope('중2-1').knows.includes('피타고라스'), false)
+eq('AI 범위 2022: 중1-2 는 대푯값·도수분포를 배움', ['대푯값', '도수분포표'].filter((word) => !courseScope('중1-2').knows.includes(word)), [])
+eq('AI 범위 2022: 중3-2 는 대푯값과 산포도·상자그림·삼각비', ['대푯값과 산포도', '상자그림', '삼각비', '원의 성질'].filter((word) => !courseScope('중3-2').knows.includes(word)), [])
+eq('AI 범위 2022: 중3-1 은 이차방정식·피타고라스를 배움(누적)', ['이차방정식', '피타고라스 정리'].filter((word) => !courseScope('중3-1').knows.includes(word)), [])
+eq('AI 범위 2022: 초5-2 단원', ['수의 범위와 어림하기', '합동과 대칭', '평균과 가능성'].filter((word) => !courseScope('초5-2').knows.includes(word)), [])
+eq('AI 범위 2022: 초6-2 단원', ['원기둥·원뿔·구', '비례식과 비례배분', '원주율'].filter((word) => !courseScope('초6-2').knows.includes(word)), [])
+eq('AI 범위 2022: 초1-1 은 곱셈·분수를 안 배움', ['곱셈', '분수'].filter((word) => !courseScope('초1-1').avoid.includes(word)), [])
+eq('AI 범위 2022: 공통수학1 은 경우의 수·행렬', ['경우의 수', '행렬'].filter((word) => !courseScope('공통수학1').knows.includes(word)), [])
+eq('AI 범위 2022: 확률과 통계는 이항정리·조건부확률', ['이항정리', '조건부확률'].filter((word) => !courseScope('확률과 통계').knows.includes(word)), [])
+eq('AI 범위 2022: 미적분2 는 수열의 극한·여러 가지 미분법', ['수열의 극한', '여러 가지 미분법'].filter((word) => !courseScope('미적분2').knows.includes(word)), [])
+eq('AI 범위 2022: 25개 과정 모두 범위가 있음', COURSES.filter((course) => !courseScope(course).knows || !courseScope(course).avoid), [])
+eq('AI 범위 2022: 학기 누적(중2-2 는 중2-1 단원 포함)', courseScope('중2-2').knows.includes('연립일차방정식'), true)
+eq('AI 범위 2022: 중1-2 는 중2-2 피타고라스로 막음', courseScope('중1-2').avoid.includes('피타고라스 정리(중2-2)'), true)
+eq('AI 범위 2022: 중1-2 는 중3-2 원주각으로 막음', courseScope('중1-2').avoid.includes('원주각'), true)
+eq('AI 범위 2022: 중2-2 는 중3-2 원의 성질로 막음', courseScope('중2-2').avoid.includes('원의 성질·원주각(중3-2)'), true)
+eq('AI 범위 2022: 중2-2 는 중3-1 이차방정식으로 막음', courseScope('중2-2').avoid.includes('이차방정식(중3-1)'), true)
+
 /* 🤖 AI 풀이 — 프롬프트·오류 말·하루 시작 (2026-12-07) */
 eq('AI: 모델 이름', AI_MODEL, 'claude-haiku-5-5')
 eq('AI: 하루 한도', AI_DAILY_LIMIT, 30)
@@ -2408,6 +2430,13 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 단계별로', prompt.includes('1단계'), true)
   eq('AI 프롬프트: 안 보이면 다시 찍기', prompt.includes('다시 찍어'), true)
   eq('AI 프롬프트: 확인 필요 표시', prompt.includes('확인'), true)
+  eq('AI 프롬프트: 2022 개정 교육과정 기준', prompt.includes('2022 개정 교육과정'), true)
+  eq('AI 프롬프트: 같은 학기 단원은 배운 것', prompt.includes('같은 학기 단원은 이미 배운 것으로 본다'), true)
+  eq('AI 프롬프트: 배운 개념을 막지 않기', prompt.includes('안 배웠다고 막지 마'), true)
+  eq('AI 프롬프트: 중2-2 에 피타고라스가 들어감', buildAiSystemPrompt('중2-2').includes('피타고라스 정리'), true)
+  eq('AI 프롬프트: 막을 때 어느 과정·단원인지 짚기', prompt.includes('어느 과정의 어느 단원'), true)
+  eq('AI 프롬프트: 막을 때 단원 예시', prompt.includes('원의 성질(원주각)'), true)
+  eq('AI 프롬프트: 범위 안 대안 먼저', prompt.includes('범위 안 방법을 찾아라'), true)
   eq('AI 프롬프트: 이모지 금지', prompt.includes('이모지는 쓰지 않는다'), true)
   /* 2026-12-07 원장님 지시 — 선오공이는 반말로, 짧게 */
   eq('AI 프롬프트: 친근한 반말', prompt.includes('반말'), true)
@@ -2445,6 +2474,17 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
     COURSES.filter((course) => !serverSource.includes(`'${course}'`)),
     [],
   )
+  /* 범위 표가 글자까지 같아야 한다 — 서버는 import 를 못 해 표를 따로 갖는다 */
+  eq(
+    'AI: 서버와 앱의 과정 범위가 같다',
+    COURSES.filter((course) => {
+      const scope = courseScope(course)
+      return !serverSource.includes(`knows: '${scope.knows}'`) || !serverSource.includes(`avoid: '${scope.avoid}'`)
+    }),
+    [],
+  )
+  eq('AI: 서버 프롬프트도 2022 개정 기준', serverSource.includes('2022 개정 교육과정 기준'), true)
+  eq('AI: 서버 프롬프트도 배운 개념을 막지 않음', serverSource.includes('안 배웠다고 막지 마'), true)
   eq('AI: 서버가 모델 이름을 쓴다', serverSource.includes(`'${AI_MODEL}'`), true)
   eq('AI: 서버에 중1 상위 개념 금지가 있다', serverSource.includes('연립일차방정식'), true)
   eq('AI: 서버에 하루 한도가 있다', serverSource.includes(`DAILY_LIMIT = ${AI_DAILY_LIMIT}`), true)
