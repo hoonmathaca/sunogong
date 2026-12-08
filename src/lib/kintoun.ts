@@ -116,7 +116,7 @@ export interface StudentProfile {
   point_10000_tickets?: number
   /** 히든 검은용 (가진 학생만 화면에 보인다) */
   black_dragon_count?: number
-  /** 검은용으로 바꾼 시크릿쿠폰 */
+  /** 검은용으로 바꾼 한 달 자유좌석 이용권 */
   secret_tickets?: number
   /** 예전 화면 호환 — 쓰지 않는다 */
   rainbow_ball_count?: number
@@ -214,7 +214,7 @@ export interface PointExchangeResult {
 export const exchangePointTicket = (studentId: string, kind: 'dragon' | 'rainbow') =>
   rpc<PointExchangeResult>('exchange_point_ticket', { p_student_id: studentId, p_kind: kind })
 
-/** 검은용 1마리 → 시크릿쿠폰 1장 */
+/** 검은용 1마리 → 한 달 자유좌석 이용권 1장 */
 export interface SecretTicketResult {
   exchanged: boolean
   black_dragon_count: number

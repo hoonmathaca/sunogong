@@ -1089,43 +1089,53 @@ eq(
 )
 eq('사탕고르기: 칸별 고른 개수', [candyPickCount([3, 3], 3), candyPickCount([1, 5], 3)], [2, 0])
 
-/* 히든 검은용 · 시크릿쿠폰 — 가진 학생에게만 화면에 보인다 */
+/* 히든 검은용 · 한 달 자유좌석 이용권 — 가진 학생에게만 화면에 보인다 */
 eq('히든: 이름·아이콘', [BLACK_DRAGON.name, BLACK_DRAGON.icon], ['검은용', '/dragonballs/dragon-black.png'])
 eq('히든: 마리 수 정리', [normalizeBlackDragon(2), normalizeBlackDragon(-1), normalizeBlackDragon(null)], [2, 0, 0])
 eq('히든: 검은용이 있으면 바꿀 수 있다', [canExchangeSecretTicket(1), canExchangeSecretTicket(0)], [true, false])
-eq('히든: 시크릿쿠폰 이름', [SECRET_TICKET.name, SECRET_TICKET.icon], ['시크릿쿠폰', '/dragonballs/ticket-secret.png'])
+eq('히든: 이용권 이름·짧은 이름·아이콘', [SECRET_TICKET.name, SECRET_TICKET.short, SECRET_TICKET.icon], ['한 달 자유좌석 이용권', '자유좌석', '/dragonballs/ticket-secret.png'])
 eq(
-  '히든: 교환권 세 장에는 시크릿쿠폰이 없다',
+  '히든: 교환권 세 장에는 자유좌석 이용권이 없다',
   ticketChips({ candy: 1, point1000: 0, point10000: 0, secret: 0 }).map((ticket) => ticket.key),
   ['candy', 'point1000', 'point10000'],
 )
 eq(
-  '히든: 가진 학생에게만 시크릿쿠폰 칩',
+  '히든: 가진 학생에게만 자유좌석 이용권 칩',
   ticketChips({ candy: 0, point1000: 0, point10000: 0, secret: 2 }).map((ticket) => ticket.key),
   ['candy', 'point1000', 'point10000', 'secret'],
 )
-eq('히든: 교환권 합계에 시크릿 포함', ticketTotal({ candy: 1, point1000: 0, point10000: 0, secret: 2 }), 3)
+eq('히든: 교환권 합계에 이용권 포함', ticketTotal({ candy: 1, point1000: 0, point10000: 0, secret: 2 }), 3)
 eq(
-  '히든: 요약 문구에 시크릿 포함',
+  '히든: 요약 문구에 이용권 포함',
   ticketSummaryText({ candy: 0, point1000: 0, point10000: 0, secret: 1 }),
-  '시크릿쿠폰 1장',
+  '한 달 자유좌석 이용권 1장',
 )
 
 /* 힌트 — 검은용이 아직 없는 학생에게만 흐린 `???` 한 줄 */
 eq('힌트: 검은용이 없으면 보인다', [showsSecretHint(0), showsSecretHint(undefined), showsSecretHint(null)], [true, true, true])
 eq('힌트: 검은용이 있으면 숨긴다', [showsSecretHint(1), showsSecretHint('2')], [false, false])
 eq(
-  '힌트: 문구에 검은용·시크릿·블랙·확률 없음',
+  '힌트: 전설 카드에 보유 수·확률 숫자·이용권 장 수는 없다',
   [
-    SECRET_HINT_TEXT.includes('검은'),
-    SECRET_HINT_TEXT.includes('시크릿'),
-    SECRET_HINT_TEXT.includes('블랙'),
+    /이용권\s*\d+장/.test(SECRET_HINT_TEXT),
+    SECRET_HINT_TEXT.includes('마리'),
+    SECRET_HINT_TEXT.includes('교환'),
     /\d+\s*분의|\d\s*\/\s*[\d,]+|0\.\d|퍼센트|%/.test(SECRET_HINT_TEXT),
   ],
   [false, false, false, false],
 )
-eq('힌트: 전설 문구 두 줄·순서', [SECRET_HINT_LINES.length, SECRET_HINT_LINES[0].includes('전설'), SECRET_HINT_LINES[1].includes('밤')], [2, true, true])
-eq('힌트: 전설 문구는 색을 받지 못한 용까지만', [SECRET_HINT_TEXT.includes('색을 받지 못한 용'), SECRET_HINT_TEXT.includes('드래곤')], [true, false])
+eq(
+  '힌트: 전설 문구 네 줄·순서',
+  [
+    SECRET_HINT_LINES.length,
+    SECRET_HINT_LINES[0].includes('전설'),
+    SECRET_HINT_LINES[1].includes('블랙드래곤'),
+    SECRET_HINT_LINES[2].includes('밤'),
+    SECRET_HINT_LINES[3].includes('한 달 자유좌석 이용권'),
+  ],
+  [4, true, true, true, true],
+)
+eq('힌트: 블랙드래곤(검용) 표기', SECRET_HINT_TEXT.includes('블랙드래곤(검용)'), true)
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
 eq('드래곤볼 힘: 일반용 1마리 = 성구 7개', dragonballPower({ dragonballs: { '1': 1, '2': 2 }, dragons: { red: 1 } }), 10)

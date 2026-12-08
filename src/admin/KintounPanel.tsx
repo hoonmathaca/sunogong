@@ -45,7 +45,7 @@ interface KintounPanelProps {
   reloadStudents: () => void
 }
 
-/** 교환권 이름 찾기 — 시크릿쿠폰은 가진 학생에게만 나오므로 따로 더한다 */
+/** 교환권 이름 찾기 — 한 달 자유좌석 이용권은 가진 학생에게만 나오므로 따로 더한다 */
 const TICKET_META: Record<TicketKey, (typeof TICKET_BY_KEY)[TicketKey]> = {
   ...TICKET_BY_KEY,
   secret: SECRET_TICKET,

@@ -322,7 +322,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
     }
   }
 
-  /** 검은용 1마리 → 시크릿쿠폰 1장 */
+  /** 검은용 1마리 → 한 달 자유좌석 이용권 1장 */
   const exchangeSecret = async () => {
     if (working) return
     setConfirmPoint(null)
@@ -334,7 +334,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
     if (res.ok) {
       setBlack(normalizeBlackDragon(res.data.black_dragon_count))
       setTickets((current) => ({ ...current, secret: normalizeTicketCount(res.data.secret_tickets) }))
-      setNotice('검은용 1마리를 시크릿쿠폰 1장으로 바꿨어요!')
+      setNotice('검은용 1마리를 한 달 자유좌석 이용권 1장으로 바꿨어요!')
       void load()
     } else {
       setCardError(res.error)
@@ -648,17 +648,19 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
             ))}
           </div>
 
-          {/* 흐린 힌트 — 검은용을 아직 없는 학생에게만 (존재·확률은 알리지 않는다) */}
+          {/* 흐린 전설 카드 — 검은용을 아직 없는 학생에게만 (보유 수·교환·확률은 알리지 않는다) */}
           {showsSecretHint(black) ? (
             <div
-              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-2 py-1.5 text-center"
+              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-1.5 py-2 text-center"
               data-secret-hint=""
             >
-              <span className="text-[12px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
-              <span className="mt-0.5 break-keep text-[9px] font-semibold leading-[1.55] text-[#252A38]/40">
-                {SECRET_HINT_LINES[0]}
-                <br />
-                {SECRET_HINT_LINES[1]}
+              <span className="text-[13px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
+              <span className="mt-1 break-keep text-[10px] font-semibold leading-[1.65] text-[#252A38]/40">
+                <span className="block">{SECRET_HINT_LINES[0]}</span>
+                <span className="block">
+                  {SECRET_HINT_LINES[1]} {SECRET_HINT_LINES[2]}
+                </span>
+                <span className="block">{SECRET_HINT_LINES[3]}</span>
               </span>
             </div>
           ) : null}
@@ -708,9 +710,9 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
                 className="flex min-h-[52px] w-full flex-col items-center justify-center rounded-2xl bg-[#252A38] px-2 py-2 text-center text-white shadow-soft transition active:scale-[0.98] disabled:opacity-40"
               >
                 <span className="text-[12.5px] font-extrabold leading-tight">
-                  {working === 'secret' ? '바꾸는 중…' : '검은용 → 시크릿쿠폰'}
+                  {working === 'secret' ? '바꾸는 중…' : '검은용 → 자유좌석 이용권'}
                 </span>
-                <span className="mt-0.5 text-[9.5px] font-semibold text-white/70">검은용 1마리</span>
+                <span className="mt-0.5 text-[9.5px] font-semibold text-white/70">검은용 1마리 · 한 달</span>
               </button>
             </div>
           ) : null}
@@ -839,7 +841,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
             어둠 속에서 검은용이 나타났어요!
           </p>
           <p className="relative mt-1 text-center text-[12px] font-semibold text-navy/55">
-            검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.
+            검은용 1마리를 한 달 자유좌석 이용권 1장으로 바꿀 수 있어요.
           </p>
         </div>
       </Modal>
@@ -915,7 +917,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
       {/* 포인트 교환권으로 바꾸기 전 한 번 더 확인 */}
       <Modal
         open={confirmPoint !== null}
-        title={confirmPoint?.kind === 'secret' ? '시크릿쿠폰으로 바꿀까요?' : '포인트 교환권으로 바꿀까요?'}
+        title={confirmPoint?.kind === 'secret' ? '한 달 자유좌석 이용권으로 바꿀까요?' : '포인트 교환권으로 바꿀까요?'}
         onClose={() => setConfirmPoint(null)}
         footer={
           <>
@@ -936,7 +938,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
       >
         {confirmPoint?.kind === 'secret' ? (
           <p className="text-[13px] font-semibold text-navy/70">
-            검은용 <b>1마리</b>를 <b>시크릿쿠폰 1장</b>으로 바꿔요. 되돌릴 수 없어요.
+            검은용 <b>1마리</b>를 <b>한 달 자유좌석 이용권 1장</b>으로 바꿔요. 되돌릴 수 없어요.
           </p>
         ) : confirmPoint?.kind === 'rainbow' ? (
           <p className="text-[13px] font-semibold text-navy/70">
