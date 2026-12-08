@@ -49,7 +49,15 @@ try {
     await page.waitForTimeout(700)
     await page.keyboard.type(studentCode, { delay: 60 })
     await page.keyboard.press('Enter')
-    await page.waitForTimeout(2500)
+    await page.waitForTimeout(2000)
+
+    /* 같은 코드를 쓰는 친구가 있으면 첫 번째 학생을 고른다 */
+    if (await page.getByText('같은 코드를 쓰는 친구가 있어요').isVisible().catch(() => false)) {
+      const candidates = page.locator('main button, button').filter({ hasNotText: '코드 다시 입력' })
+      await candidates.first().click()
+      await page.waitForTimeout(2000)
+    }
+    await page.waitForTimeout(500)
 
     const hint = page.locator('[data-secret-hint]')
     const visible = await hint.isVisible().catch(() => false)
@@ -120,7 +128,14 @@ try {
   await measure(mobile, '360')
   await mobile.close()
 
-  const wide = await browser.newContext({ viewport: { width: 1024, height: 900 } })
+  /* 1024px — 컴퓨터 화면은 앱이 막으므로(「스마트폰 또는 태블릿에서만」) 태블릿 기기로 연다 */
+  const wide = await browser.newContext({
+    viewport: { width: 1024, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 14; SM-P613) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  })
   await measure(wide, '1024')
   await wide.close()
 } catch (error) {

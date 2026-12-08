@@ -655,7 +655,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
               data-secret-hint=""
             >
               <span className="text-[12px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
-              <span className="mt-0.5 text-[10px] font-semibold leading-[1.5] text-[#252A38]/40">
+              <span className="mt-0.5 break-keep text-[9px] font-semibold leading-[1.55] text-[#252A38]/40">
                 {SECRET_HINT_LINES[0]}
                 <br />
                 {SECRET_HINT_LINES[1]}
