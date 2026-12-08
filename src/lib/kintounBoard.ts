@@ -455,18 +455,15 @@ export function normalizeBlackDragon(raw: unknown): number {
   return normalizeTicketCount(raw)
 }
 
-/** 검은용 1마리 → 한 달 자유좌석 이용권 1장으로 바꿀 수 있는지 */
+/** 검은용 1마리 → 시크릿쿠폰 1장으로 바꿀 수 있는지 */
 export function canExchangeSecretTicket(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) > 0
 }
 
-/** 도감 7색 아래 흐린 `???` 전설 카드 — 아직 검은용이 없는 학생에게만 보인다.
- *  전설로만 말하고 보유 수·교환 버튼·확률은 알리지 않는다 (보상 이름은 원장님이 정한 대로 적는다). */
+/** 도감 7색 아래 흐린 `???` 힌트 — 아직 검은용이 없는 학생에게만 보인다 (존재·확률은 알리지 않는다) */
 export const SECRET_HINT_LINES = [
-  '훈수학에는 아주 슬픈 전설이 있어…',
-  '어둠 속에서 태어나 색깔을 받지 못한 블랙드래곤(검용)이 숨어 지내고 있었다는 거지.',
-  '이 드래곤은 아무도 없는 밤이 되면 이 자리 저 자리 옮겨 다닌다고 해.',
-  '블랙드래곤을 찾아오면 한 달 자유좌석 이용권을 준대!',
+  '어둠 속에서 태어나 색을 받지 못한 용이 있다는 전설이 있어…',
+  '아무도 없는 밤이면 이 자리 저 자리 옮겨 다닌다고 해.',
 ] as const
 
 export const SECRET_HINT_TEXT = SECRET_HINT_LINES.join(' ')
@@ -608,12 +605,11 @@ export const TICKET_BY_KEY: Record<TicketKey, TicketMeta> = TICKETS.reduce(
   {} as Record<TicketKey, TicketMeta>,
 )
 
-/** 한 달 자유좌석 이용권 — 검은용을 가진 학생에게만 보인다 (일반 교환권 목록에는 넣지 않는다)
- *  DB 키(`secret`)·함수(`exchange_secret_ticket`)는 그대로, 화면 라벨만 이 이름을 쓴다. */
+/** 시크릿쿠폰 — 검은용을 가진 학생에게만 보인다 (일반 교환권 목록에는 넣지 않는다) */
 export const SECRET_TICKET: TicketMeta = {
   key: 'secret',
-  name: '한 달 자유좌석 이용권',
-  short: '자유좌석',
+  name: '시크릿쿠폰',
+  short: '시크릿',
   icon: '/dragonballs/ticket-secret.png',
   hex: '#252A38',
   soft: '#EEF0F5',
@@ -744,7 +740,7 @@ export function ticketTotal(counts: TicketCounts): number {
   return counts.candy + counts.point1000 + counts.point10000 + counts.secret
 }
 
-/** 학생이 가진 교환권 칩 목록 — 한 달 자유좌석 이용권은 가진 학생에게만 붙인다 */
+/** 학생이 가진 교환권 칩 목록 — 시크릿쿠폰은 가진 학생에게만 붙인다 */
 export function ticketChips(counts: TicketCounts): TicketMeta[] {
   return counts.secret > 0 ? [...TICKETS, SECRET_TICKET] : [...TICKETS]
 }
