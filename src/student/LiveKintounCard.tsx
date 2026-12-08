@@ -688,7 +688,7 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
 
           <div className="mt-1.5">
             <ExchangeButton
-              title="무지개용 → 10,000P"
+              title="10,000P 교환권"
               sub="무지개용 1마리"
               tone="pointBig"
               disabled={rainbow < 1}
