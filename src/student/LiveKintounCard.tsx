@@ -93,7 +93,7 @@ function ExchangeButton({
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
-      className={`flex min-h-[52px] flex-col items-center justify-center rounded-2xl px-2 py-2 text-center transition active:scale-[0.98] disabled:opacity-40 ${toneClass[tone]}`}
+      className={`flex min-h-[52px] w-full flex-col items-center justify-center rounded-2xl px-2 py-2 text-center transition active:scale-[0.98] disabled:opacity-40 ${toneClass[tone]}`}
     >
       <span className="text-[12.5px] font-extrabold leading-tight">{busy ? '바꾸는 중…' : title}</span>
       <span className="mt-0.5 text-[9.5px] font-semibold opacity-70">{sub}</span>
