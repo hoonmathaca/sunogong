@@ -167,7 +167,6 @@ const COURSE_SCOPE: Record<string, CourseScope> = {
     avoid: '미분·적분(미적분1·2), 확률의 계산·통계적 추정(확률과 통계) (다른 과목 개념은 확인이 필요하면 그렇다고 말한다)',
   },
 }
-}
 
 /** 과정에 맞는 「아는 것 / 쓰면 안 되는 것」 — 모르는 과정이면 중1-1 범위로 둔다 */
 function courseScope(course: string | null | undefined): CourseScope {
