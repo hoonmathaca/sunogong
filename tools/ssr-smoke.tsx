@@ -1282,6 +1282,16 @@ const kintounChecks: [string, boolean][] = [
   ['무지개 볼 표현 없음', !homeHtml.includes('무지개 볼') && !kintounPanelHtml.includes('무지개 볼')],
   ['교환권: 홈에 사탕교환권 버튼', homeHtml.includes('사탕교환권') && homeHtml.includes('성구 2개 → 1장')],
   ['교환권: 홈에 포인트 교환권 버튼', homeHtml.includes('1,000P 교환권') && homeHtml.includes('10,000P')],
+  /* 내 일반용 박스의 두 버튼 — 왼쪽 1,000P 교환권, 오른쪽 무지개용 (2026-12-08) */
+  ['일반용 박스: 왼쪽 1,000P · 오른쪽 무지개용', (() => {
+    const start = homeHtml.indexOf('🐲 내 일반용')
+    const end = homeHtml.indexOf('무지개용 → 10,000P')
+    if (start < 0 || end < start) return false
+    const block = homeHtml.slice(start, end)
+    const point = block.indexOf('1,000P 교환권')
+    const rainbow = block.indexOf('무지개용')
+    return point >= 0 && rainbow >= 0 && point < rainbow
+  })()],
   ['사탕고르기: 창 제목·안내', candyReadyHtml.includes('사탕교환권으로 바꾸기') && candyReadyHtml.includes('쓸 <b>성구 2개</b>')],
   ['사탕고르기: 고른 성구 두 칸', candyReadyHtml.includes('3성구') && candyReadyHtml.includes('5성구') && candyReadyHtml.includes('2개를 다 골랐어요')],
   ['사탕고르기: 두 개 고르면 바꾸기 버튼 열림', !/<button[^>]*disabled=""[^>]*>사탕교환권으로 바꾸기/.test(candyReadyHtml)],

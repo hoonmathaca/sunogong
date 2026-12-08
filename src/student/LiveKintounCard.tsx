@@ -664,20 +664,20 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
 
           <div className="mt-2 grid grid-cols-2 gap-1.5">
             <ExchangeButton
-              title="무지개용"
-              sub="일반용 7종 하나씩"
-              tone="rainbow"
-              disabled={!canRainbow}
-              busy={working === 'rainbow'}
-              onClick={() => void craftRainbow()}
-            />
-            <ExchangeButton
               title="1,000P 교환권"
               sub="일반용 1마리"
               tone="point"
               disabled={dragonCount < 1}
               busy={working === 'point1000'}
               onClick={() => setConfirmPoint({ kind: 'dragon' })}
+            />
+            <ExchangeButton
+              title="무지개용"
+              sub="일반용 7종 하나씩"
+              tone="rainbow"
+              disabled={!canRainbow}
+              busy={working === 'rainbow'}
+              onClick={() => void craftRainbow()}
             />
           </div>
           {!canRainbow && missingColors.length > 0 ? (
