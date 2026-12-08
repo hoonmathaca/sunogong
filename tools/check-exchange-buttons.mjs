@@ -73,10 +73,9 @@ try {
 
     const info = await page.evaluate(() => {
       const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim()
-      const btns = [...document.querySelectorAll('button')].filter((b) =>
-        /^(1,000P 교환권|무지개용 |10,000P 교환권)/.test(norm(b.textContent)),
-      )
-      const pick = (label) => btns.find((b) => norm(b.textContent).startsWith(label))
+      /* 제목은 버튼 첫 span — 제목+설명이 붙어 있어서 textContent 로는 가릴 수 없다 */
+      const titleOf = (b) => norm(b.querySelector('span')?.textContent)
+      const pick = (label) => [...document.querySelectorAll('button')].find((b) => titleOf(b) === label)
       const box = (el) => {
         const r = el.getBoundingClientRect()
         const cs = getComputedStyle(el)
@@ -89,7 +88,7 @@ try {
         }
       }
       const pointEl = pick('1,000P 교환권')
-      const rainbowEl = pick('무지개용 ')
+      const rainbowEl = pick('무지개용')
       const bigEl = pick('10,000P 교환권')
       const grid = pointEl?.parentElement
       const panel = grid?.closest('div.rounded-2xl')
@@ -149,7 +148,7 @@ try {
     if (panel) {
       const box = await page.evaluate(() => {
         const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim()
-        const el = [...document.querySelectorAll('button')].find((x) => norm(x.textContent).startsWith('10,000P 교환권'))
+        const el = [...document.querySelectorAll('button')].find((x) => norm(x.querySelector('span')?.textContent) === '10,000P 교환권')
         const panel = el?.closest('div.rounded-2xl')
         if (!panel) return null
         const rr = panel.getBoundingClientRect()
