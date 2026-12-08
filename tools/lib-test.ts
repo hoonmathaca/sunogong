@@ -1111,21 +1111,25 @@ eq(
   '시크릿쿠폰 1장',
 )
 
-/* 힌트 — 검은용이 아직 없는 학생에게만 흐린 `???` 한 줄 */
+/* 힌트 — 검은용이 아직 없는 학생에게만 흐린 `???` 전설 카드 */
 eq('힌트: 검은용이 없으면 보인다', [showsSecretHint(0), showsSecretHint(undefined), showsSecretHint(null)], [true, true, true])
 eq('힌트: 검은용이 있으면 숨긴다', [showsSecretHint(1), showsSecretHint('2')], [false, false])
 eq(
-  '힌트: 문구에 검은용·시크릿·블랙·확률 없음',
+  '힌트: 전설 카드에 보유 수·시크릿쿠폰·확률 숫자는 없다',
   [
-    SECRET_HINT_TEXT.includes('검은'),
     SECRET_HINT_TEXT.includes('시크릿'),
-    SECRET_HINT_TEXT.includes('블랙'),
+    SECRET_HINT_TEXT.includes('마리'),
+    SECRET_HINT_TEXT.includes('교환'),
     /\d+\s*분의|\d\s*\/\s*[\d,]+|0\.\d|퍼센트|%/.test(SECRET_HINT_TEXT),
   ],
   [false, false, false, false],
 )
-eq('힌트: 전설 문구 두 줄·순서', [SECRET_HINT_LINES.length, SECRET_HINT_LINES[0].includes('전설'), SECRET_HINT_LINES[1].includes('밤')], [2, true, true])
-eq('힌트: 전설 문구는 색을 받지 못한 용까지만', [SECRET_HINT_TEXT.includes('색을 받지 못한 용'), SECRET_HINT_TEXT.includes('드래곤')], [true, false])
+eq(
+  '힌트: 전설 문구 세 줄·순서',
+  [SECRET_HINT_LINES.length, SECRET_HINT_LINES[0].includes('전설'), SECRET_HINT_LINES[1].includes('블랙드래곤'), SECRET_HINT_LINES[2].includes('밤')],
+  [3, true, true, true],
+)
+eq('힌트: 블랙드래곤(검용) 표기', SECRET_HINT_TEXT.includes('블랙드래곤(검용)'), true)
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
 eq('드래곤볼 힘: 일반용 1마리 = 성구 7개', dragonballPower({ dragonballs: { '1': 1, '2': 2 }, dragons: { red: 1 } }), 10)

@@ -460,10 +460,12 @@ export function canExchangeSecretTicket(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) > 0
 }
 
-/** 도감 7색 아래 흐린 `???` 힌트 — 아직 검은용이 없는 학생에게만 보인다 (존재·확률은 알리지 않는다) */
+/** 도감 7색 아래 흐린 `???` 전설 카드 — 아직 검은용이 없는 학생에게만 보인다.
+ *  전설로만 말하고 보유 수·교환 버튼·시크릿쿠폰·확률은 알리지 않는다. */
 export const SECRET_HINT_LINES = [
-  '어둠 속에서 태어나 색을 받지 못한 용이 있다는 전설이 있어…',
-  '아무도 없는 밤이면 이 자리 저 자리 옮겨 다닌다고 해.',
+  '훈수학에는 아주 슬픈 전설이 있어…',
+  '어둠 속에서 태어나 색깔을 받지 못한 블랙드래곤(검용)이 숨어 지내고 있었다는 거지.',
+  '이 드래곤은 아무도 없는 밤이 되면 이 자리 저 자리 옮겨 다닌다고 해.',
 ] as const
 
 export const SECRET_HINT_TEXT = SECRET_HINT_LINES.join(' ')

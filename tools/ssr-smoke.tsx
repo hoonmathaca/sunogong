@@ -1283,11 +1283,17 @@ const kintounChecks: [string, boolean][] = [
   ['교환권: 관리자 사용 처리 칸', kintounPanelHtml.includes('교환권 지급 확인 · 사용 처리')],
   ['교환권: 관리자 이름 찾기', kintounPanelHtml.includes('이름으로 찾기')],
   ['근두운: 관리자 일반용·무지개용 안내', kintounPanelHtml.includes('일반용') && kintounPanelHtml.includes('무지개용')],
-  ['히든: 홈에 검은용 안내 없음', !homeHtml.includes('검은용')],
-  ['힌트: 홈 일반용 칸에 흐린 ??? 힌트', homeHtml.includes('data-secret-hint') && homeHtml.includes('???') && homeHtml.includes('전설') && homeHtml.includes('옮겨 다닌다')],
-  ['힌트: 전설 문구 두 줄 순서(전설 → 밤)', homeHtml.indexOf('이 있다는 전설') >= 0 && homeHtml.indexOf('이 있다는 전설') < homeHtml.indexOf('아무도 없는 밤이면')],
+  ['히든: 홈에 검은용 칩·안내 없음', !homeHtml.includes('검은용')],
+  ['힌트: 홈 일반용 칸에 흐린 ??? 전설 카드', homeHtml.includes('data-secret-hint') && homeHtml.includes('???') && homeHtml.includes('훈수학에는 아주 슬픈 전설') && homeHtml.includes('옮겨 다닌다고 해')],
+  ['힌트: 전설 세 문장 순서(전설 → 블랙드래곤(검용) → 밤)',
+    homeHtml.indexOf('훈수학에는 아주 슬픈 전설') >= 0 &&
+    homeHtml.indexOf('훈수학에는 아주 슬픈 전설') < homeHtml.indexOf('블랙드래곤(검용)') &&
+    homeHtml.indexOf('블랙드래곤(검용)') < homeHtml.indexOf('아무도 없는 밤이 되면')],
   ['힌트: 힌트는 내 일반용 칸 안·7색 다음', homeHtml.indexOf('내 일반용') >= 0 && homeHtml.indexOf('내 일반용') < homeHtml.indexOf('data-secret-hint') && homeHtml.indexOf('data-secret-hint') < homeHtml.indexOf('일반용 7종 하나씩')],
-  ['힌트: 힌트에 검은용·시크릿·확률 없음', !/검은용|시크릿|블랙|1\s*\/\s*3|1\s*\/\s*1,?000/.test(homeHtml.slice(homeHtml.indexOf('data-secret-hint') - 200, homeHtml.indexOf('data-secret-hint') + 400))],
+  ['힌트: 전설 카드에 시크릿쿠폰·확률·마리 수는 없음', (() => {
+    const block = /data-secret-hint[\s\S]*?<\/div>/.exec(homeHtml)?.[0] ?? ''
+    return block.length > 0 && !/시크릿|마리|1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1/.test(block)
+  })()],
   ['히든: 홈에 확률 안내 없음', !/10,?000\s*분의\s*1|1\s*\/\s*10,?000|0\.0001/.test(homeHtml)],
   ['히든: 관리자에 확률 안내 없음', !kintounPanelHtml.includes('검은용') && !/1\s*\/\s*10,?000|0\.0001/.test(kintounPanelHtml)],
   ['히든: 교환권 없는 학생에게 시크릿쿠폰 없음', !homeHtml.includes('시크릿') && !kintounPanelHtml.includes('시크릿')],

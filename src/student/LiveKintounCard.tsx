@@ -648,17 +648,18 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
             ))}
           </div>
 
-          {/* 흐린 힌트 — 검은용을 아직 없는 학생에게만 (존재·확률은 알리지 않는다) */}
+          {/* 흐린 전설 카드 — 검은용이 아직 없는 학생에게만 (보유 수·교환·확률은 알리지 않는다) */}
           {showsSecretHint(black) ? (
             <div
-              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-2 py-1.5 text-center"
+              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-1.5 py-2 text-center"
               data-secret-hint=""
             >
-              <span className="text-[12px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
-              <span className="mt-0.5 break-keep text-[9px] font-semibold leading-[1.55] text-[#252A38]/40">
-                {SECRET_HINT_LINES[0]}
-                <br />
-                {SECRET_HINT_LINES[1]}
+              <span className="text-[13px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
+              <span className="mt-1 break-keep text-[10px] font-semibold leading-[1.65] text-[#252A38]/40">
+                <span className="block">{SECRET_HINT_LINES[0]}</span>
+                <span className="block">
+                  {SECRET_HINT_LINES[1]} {SECRET_HINT_LINES[2]}
+                </span>
               </span>
             </div>
           ) : null}

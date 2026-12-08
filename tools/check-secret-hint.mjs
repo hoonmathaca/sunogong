@@ -3,8 +3,8 @@
  *   node tools/check-secret-hint.mjs [url] [학생코드] [스크린샷 폴더]
  *
  * 확인하는 것 (2026-12-08 원장님 지시)
- *   · 일반용 7색 그리드 아래에 점선 회색 박스 전설 힌트가 보인다 (`???` / 전설 2줄)
- *   · `???` 는 자기 줄, 전설은 그 아래 두 줄 순서 그대로
+ *   · 일반용 7색 그리드 아래에 점선 회색 박스 전설 카드가 보인다 (`???` / 전설 3문장)
+ *   · `???` 는 자기 줄, 전설은 그 아래 순서 그대로
  *   · 360px 에서 글자가 잘리거나 박스가 화면을 넘지 않는다
  *   · 화면 어디에도 `검은용`·`블랙`·`시크릿`·확률 숫자가 없다
  * 화면만 읽는다 — 학생·세션·기록을 만들지도 지우지도 않는다(남는 데이터 0건).
@@ -32,8 +32,9 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
 }
 
-const LINE1 = '어둠 속에서 태어나 색을 받지 못한 용이 있다는 전설이 있어…'
-const LINE2 = '아무도 없는 밤이면 이 자리 저 자리 옮겨 다닌다고 해.'
+const LINE1 = '훈수학에는 아주 슬픈 전설이 있어…'
+const LINE2 = '어둠 속에서 태어나 색깔을 받지 못한 블랙드래곤(검용)이 숨어 지내고 있었다는 거지.'
+const LINE3 = '이 드래곤은 아무도 없는 밤이 되면 이 자리 저 자리 옮겨 다닌다고 해.'
 
 let browser = null
 try {
@@ -77,10 +78,14 @@ try {
       const body = spans.find((el) => (el.textContent ?? '').includes('전설'))
       const lines = (el) => {
         if (!el) return 0
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
-        return tops.size
+        /* 안쪽 `block` 문단마다 (높이 ÷ 줄높이) 로 실제 그려진 줄 수를 센다 */
+        const blocks = [...el.querySelectorAll('span.block')]
+        const targets = blocks.length > 0 ? blocks : [el]
+        return targets.reduce((sum, node) => {
+          const style = getComputedStyle(node)
+          const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5
+          return sum + Math.max(1, Math.round(node.getBoundingClientRect().height / lineHeight))
+        }, 0)
       }
       const rect = box.getBoundingClientRect()
       return {
@@ -103,12 +108,19 @@ try {
     console.log(JSON.stringify({ tag, ...info, overflow, viewport }, null, 2))
 
     check(`${tag}: ??? 가 자기 줄`, info.markText === '???' && info.markBottom <= info.bodyTop + 1, `${info.markBottom} / ${info.bodyTop}`)
-    check(`${tag}: 전설 문구가 순서대로`, info.bodyText.includes(LINE1) && info.bodyText.includes(LINE2) && info.bodyText.indexOf(LINE1) < info.bodyText.indexOf(LINE2))
+    check(
+      `${tag}: 전설 문구가 순서대로`,
+      [LINE1, LINE2, LINE3].every((line) => info.bodyText.includes(line)) &&
+        info.bodyText.indexOf(LINE1) < info.bodyText.indexOf(LINE2) &&
+        info.bodyText.indexOf(LINE2) < info.bodyText.indexOf(LINE3),
+    )
+    check(`${tag}: 상품 줄 없음`, !/찾아오면|이용권을 준대/.test(info.bodyText))
     check(`${tag}: 점선 테두리`, info.borderStyle === 'dashed', info.borderStyle)
     check(`${tag}: 글자 잘림 없음`, info.textClipped === false)
     check(`${tag}: 박스가 화면 안`, info.box.x >= 0 && info.box.x + info.box.w <= viewport.width + 0.5, JSON.stringify(info.box))
     check(`${tag}: 가로 넘침 없음`, overflow.doc <= viewport.width && overflow.body <= viewport.width, JSON.stringify(overflow))
-    check(`${tag}: 검은용·블랙·시크릿·확률 문구 없음`, !/검은용|블랙|시크릿|1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1/.test(pageText))
+    check(`${tag}: 전설은 4줄 이내 (${info.bodyLines}줄)`, info.bodyLines > 0 && info.bodyLines <= 4, info.bodyLines)
+    check(`${tag}: 시크릿쿠폰·확률·보유 칸 없음`, !/시크릿|1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1/.test(pageText) && !/검은용\s*\d+\s*마리|검은용\s*→/.test(pageText))
 
     const card = page.locator('section').filter({ hasText: '내 일반용' }).first()
     await page.screenshot({ path: `${shotDir}/sunogong-secret-hint-${tag}-full.png`, fullPage: false })
