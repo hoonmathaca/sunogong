@@ -460,16 +460,21 @@ export function canExchangeSecretTicket(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) > 0
 }
 
-/** 도감 7색 아래 흐린 `???` 전설 카드 — 아직 검은용이 없는 학생에게만 보인다.
+/** 도감 7색 아래 흐린 `???` 칸 — 아직 검은용이 없는 학생에게만 보인다.
+ *  홈에는 이 물음표만 두고, 전설은 검은용이 실제로 나온 순간의 등장 창에서만 보여 준다(2026-12-08 원장님 지시). */
+export const SECRET_HINT_MARK = '???'
+
+/** 검은용이 나타난 창에서만 보여 주는 전설 세 줄 — 홈에는 절대 쓰지 않는다.
  *  전설로만 말하고 보유 수·교환 버튼·시크릿쿠폰·확률은 알리지 않는다. */
-export const SECRET_HINT_LINES = [
+export const BLACK_DRAGON_LEGEND_LINES = [
   '훈수학에는 아주 슬픈 전설이 있어…',
   '어둠 속에서 태어나 색깔을 받지 못한 블랙드래곤(검용)이 숨어 지내고 있었다는 거지.',
   '이 드래곤은 아무도 없는 밤이 되면 이 자리 저 자리 옮겨 다닌다고 해.',
 ] as const
 
-export const SECRET_HINT_TEXT = SECRET_HINT_LINES.join(' ')
+export const BLACK_DRAGON_LEGEND_TEXT = BLACK_DRAGON_LEGEND_LINES.join(' ')
 
+/** 홈에 흐린 `???` 칸을 보여 줄 학생인지 — 검은용이 아직 한 마리도 없을 때 */
 export function showsSecretHint(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) === 0
 }

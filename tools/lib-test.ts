@@ -235,8 +235,9 @@ import {
   normalizeGrantAmount,
   normalizeNickname,
   normalizeTicketCount,
-  SECRET_HINT_LINES,
-  SECRET_HINT_TEXT,
+  BLACK_DRAGON_LEGEND_LINES,
+  BLACK_DRAGON_LEGEND_TEXT,
+  SECRET_HINT_MARK,
   SECRET_TICKET,
   SHENRON_ICON,
   SHENRON_SUMMON_TITLE,
@@ -1111,25 +1112,32 @@ eq(
   '시크릿쿠폰 1장',
 )
 
-/* 힌트 — 검은용이 아직 없는 학생에게만 흐린 `???` 전설 카드 */
+/* 홈의 `???` 칸과 검은용 등장 창의 전설 — 2026-12-08 원장님 지시
+ *   · 홈에는 `???` 만, 전설 세 줄은 검은용이 나온 순간의 등장 창에서만 보여 준다. */
+eq('힌트: 홈 칸은 물음표만', SECRET_HINT_MARK, '???')
 eq('힌트: 검은용이 없으면 보인다', [showsSecretHint(0), showsSecretHint(undefined), showsSecretHint(null)], [true, true, true])
 eq('힌트: 검은용이 있으면 숨긴다', [showsSecretHint(1), showsSecretHint('2')], [false, false])
 eq(
-  '힌트: 전설 카드에 보유 수·시크릿쿠폰·확률 숫자는 없다',
+  '힌트: 전설 문구에 보유 수·시크릿쿠폰·확률 숫자는 없다',
   [
-    SECRET_HINT_TEXT.includes('시크릿'),
-    SECRET_HINT_TEXT.includes('마리'),
-    SECRET_HINT_TEXT.includes('교환'),
-    /\d+\s*분의|\d\s*\/\s*[\d,]+|0\.\d|퍼센트|%/.test(SECRET_HINT_TEXT),
+    BLACK_DRAGON_LEGEND_TEXT.includes('시크릿'),
+    BLACK_DRAGON_LEGEND_TEXT.includes('마리'),
+    BLACK_DRAGON_LEGEND_TEXT.includes('교환'),
+    /\d+\s*분의|\d\s*\/\s*[\d,]+|0\.\d|퍼센트|%/.test(BLACK_DRAGON_LEGEND_TEXT),
   ],
   [false, false, false, false],
 )
 eq(
   '힌트: 전설 문구 세 줄·순서',
-  [SECRET_HINT_LINES.length, SECRET_HINT_LINES[0].includes('전설'), SECRET_HINT_LINES[1].includes('블랙드래곤'), SECRET_HINT_LINES[2].includes('밤')],
+  [
+    BLACK_DRAGON_LEGEND_LINES.length,
+    BLACK_DRAGON_LEGEND_LINES[0].includes('전설'),
+    BLACK_DRAGON_LEGEND_LINES[1].includes('블랙드래곤'),
+    BLACK_DRAGON_LEGEND_LINES[2].includes('밤'),
+  ],
   [3, true, true, true],
 )
-eq('힌트: 블랙드래곤(검용) 표기', SECRET_HINT_TEXT.includes('블랙드래곤(검용)'), true)
+eq('힌트: 블랙드래곤(검용) 표기', BLACK_DRAGON_LEGEND_TEXT.includes('블랙드래곤(검용)'), true)
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
 eq('드래곤볼 힘: 일반용 1마리 = 성구 7개', dragonballPower({ dragonballs: { '1': 1, '2': 2 }, dragons: { red: 1 } }), 10)

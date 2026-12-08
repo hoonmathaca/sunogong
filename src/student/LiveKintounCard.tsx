@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useImeField } from '../components/ImeField'
 import { Dragonball, KintounCloud } from '../components/KintounCloud'
 import { CandyPickModal } from './CandyPickModal'
+import { BlackDragonRevealModal } from './BlackDragonRevealModal'
 import { Modal } from '../components/Modal'
 import { Spinner } from '../components/Keypad'
 import * as api from '../lib/kintoun'
@@ -41,7 +42,7 @@ import {
   pausedLabels,
   showsSecretHint,
   RAINBOW_DRAGON,
-  SECRET_HINT_LINES,
+  SECRET_HINT_MARK,
   SHENRON_ICON,
   SHENRON_SUMMON_TITLE,
   summonMessage,
@@ -648,18 +649,15 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
             ))}
           </div>
 
-          {/* 흐린 전설 카드 — 검은용이 아직 없는 학생에게만 (보유 수·교환·확률은 알리지 않는다) */}
+          {/* 흐린 물음표 칸 — 검은용이 아직 없는 학생에게만.
+              전설은 홈에 쓰지 않고, 검은용이 나온 순간의 등장 창에서만 보여 준다 */}
           {showsSecretHint(black) ? (
             <div
-              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-1.5 py-2 text-center"
+              className="mt-1.5 flex items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-1.5 py-2 text-center"
               data-secret-hint=""
             >
-              <span className="text-[13px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
-              <span className="mt-1 break-keep text-[10px] font-semibold leading-[1.65] text-[#252A38]/40">
-                <span className="block">{SECRET_HINT_LINES[0]}</span>
-                <span className="block">
-                  {SECRET_HINT_LINES[1]} {SECRET_HINT_LINES[2]}
-                </span>
+              <span className="text-[13px] font-extrabold tracking-[0.15em] text-[#252A38]/35">
+                {SECRET_HINT_MARK}
               </span>
             </div>
           ) : null}
@@ -815,35 +813,11 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
         </div>
       </Modal>
 
-      {/* 어둠 속의 검은용 — 가진 학생에게만 이 순간에 보인다 */}
-      <Modal
+      {/* 어둠 속의 검은용 — 나온 이 순간에만 전설과 함께 보인다 */}
+      <BlackDragonRevealModal
         open={born === null && summon === null && secretReveal}
-        title="???"
         onClose={() => setSecretReveal(false)}
-        footer={
-          <button type="button" className="btn-navy px-5" onClick={() => setSecretReveal(false)}>
-            좋아!
-          </button>
-        }
-      >
-        <div className="relative flex flex-col items-center pb-1 pt-2">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-8 h-40 w-40 rounded-full bg-[#252A38]/20 blur-2xl"
-          />
-          <img
-            src={BLACK_DRAGON.icon}
-            alt="검은용"
-            className="shenron-summon relative h-48 w-48 drop-shadow-[0_10px_22px_rgba(20,22,30,0.45)]"
-          />
-          <p className="relative mt-2 text-center font-round text-[16px] font-extrabold text-[#252A38]">
-            어둠 속에서 검은용이 나타났어요!
-          </p>
-          <p className="relative mt-1 text-center text-[12px] font-semibold text-navy/55">
-            검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.
-          </p>
-        </div>
-      </Modal>
+      />
 
       {/* 🍬 사탕교환권 — 쓸 성구 2개 고르기 */}
       <CandyPickModal

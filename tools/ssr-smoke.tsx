@@ -34,6 +34,7 @@ import { StudentHomeScreen } from '../src/student/StudentHomeScreen'
 import { ResultScreen } from '../src/student/ResultScreen'
 import { LiveKintounStrip } from '../src/student/LiveKintounStrip'
 import { CandyPickModal } from '../src/student/CandyPickModal'
+import { BlackDragonRevealModal } from '../src/student/BlackDragonRevealModal'
 import { PendingProblemsModal } from '../src/student/PendingProblemsModal'
 import { EditAcademyProblemsModal } from '../src/student/EditAcademyProblemsModal'
 import { StudentStudyCalendar } from '../src/student/StudentStudyCalendar'
@@ -55,6 +56,7 @@ import { HomeworkSubmissionRow } from '../src/student/HomeworkSubmissionRow'
 import { DesktopBlockScreen } from '../src/components/DesktopBlockScreen'
 import type { FinishResult, HomeworkSubmission, Student, StudySession, StudentDayRecord } from '../src/lib/types'
 import { QUOTES } from '../src/lib/quotes'
+import { BLACK_DRAGON_LEGEND_LINES } from '../src/lib/kintounBoard'
 
 /* 서버에는 localStorage 가 없어서, 관리자 화면(로그인 유지) 스모크용으로 최소 저장소를 흉내 낸다 */
 if (typeof globalThis.localStorage === 'undefined') {
@@ -907,7 +909,12 @@ const cases: [string, () => JSX.Element][] = [
       />
     ),
   ],
-  ['QuestionsPanel(관리자 질문함)', () => <QuestionsPanel />],
+  [
+    'BlackDragonRevealModal(검은용 등장)',
+    () => <BlackDragonRevealModal open onClose={() => {}} />,
+  ],
+  [
+    'QuestionsPanel(관리자 질문함)', () => <QuestionsPanel />],
   [
     'DragonballSendBar(숙제관리)',
     () => (
@@ -1247,6 +1254,8 @@ for (const [name, ok] of quoteChecks) {
 const kintounPanelHtml = rendered['KintounPanel(관리자 근두운)'] ?? ''
 const candyReadyHtml = rendered['CandyPickModal(성구 2개 고름)'] ?? ''
 const candyOneHtml = rendered['CandyPickModal(성구 1개만 고름)'] ?? ''
+const blackRevealHtml = rendered['BlackDragonRevealModal(검은용 등장)'] ?? ''
+const blackRevealText = blackRevealHtml.replace(/<!--[^>]*-->/g, '').replace(/\s+/g, ' ')
 const kintounChecks: [string, boolean][] = [
   ['근두운: 홈에 근두운 카드', homeHtml.includes('근두운')],
   ['근두운: 홈에 내 드래곤볼', homeHtml.includes('내 드래곤볼')],
@@ -1284,19 +1293,38 @@ const kintounChecks: [string, boolean][] = [
   ['교환권: 관리자 이름 찾기', kintounPanelHtml.includes('이름으로 찾기')],
   ['근두운: 관리자 일반용·무지개용 안내', kintounPanelHtml.includes('일반용') && kintounPanelHtml.includes('무지개용')],
   ['히든: 홈에 검은용 칩·안내 없음', !homeHtml.includes('검은용')],
-  ['힌트: 홈 일반용 칸에 흐린 ??? 전설 카드', homeHtml.includes('data-secret-hint') && homeHtml.includes('???') && homeHtml.includes('훈수학에는 아주 슬픈 전설') && homeHtml.includes('옮겨 다닌다고 해')],
-  ['힌트: 전설 세 문장 순서(전설 → 블랙드래곤(검용) → 밤)',
-    homeHtml.indexOf('훈수학에는 아주 슬픈 전설') >= 0 &&
-    homeHtml.indexOf('훈수학에는 아주 슬픈 전설') < homeHtml.indexOf('블랙드래곤(검용)') &&
-    homeHtml.indexOf('블랙드래곤(검용)') < homeHtml.indexOf('아무도 없는 밤이 되면')],
-  ['힌트: 힌트는 내 일반용 칸 안·7색 다음', homeHtml.indexOf('내 일반용') >= 0 && homeHtml.indexOf('내 일반용') < homeHtml.indexOf('data-secret-hint') && homeHtml.indexOf('data-secret-hint') < homeHtml.indexOf('일반용 7종 하나씩')],
-  ['힌트: 전설 카드에 시크릿쿠폰·확률·마리 수는 없음', (() => {
+  ['힌트: 홈에 흐린 ??? 칸', homeHtml.includes('data-secret-hint') && homeHtml.includes('???')],
+  ['힌트: 홈 칸은 ??? 만 (전설 문구 없음)', (() => {
+    const block = /data-secret-hint[\s\S]*?<\/div>/.exec(homeHtml)?.[0] ?? ''
+    const inner = block.slice(block.indexOf('>') + 1)
+    const text = inner.replace(/<[^>]*>/g, '').replace(/<!--[^>]*-->/g, '').trim()
+    return block.length > 0 && text === '???'
+  })()],
+  ['힌트: 홈 어디에도 전설 문구 없음',
+    !homeHtml.includes('훈수학에는 아주 슬픈 전설') &&
+    !homeHtml.includes('블랙드래곤') &&
+    !homeHtml.includes('옮겨 다닌다고 해')],
+  ['힌트: 전설은 검은용 등장 창에만 (다른 화면 0)',
+    Object.entries(rendered).every(([name, html]) => name.startsWith('BlackDragonRevealModal') || !html.includes('훈수학에는 아주 슬픈 전설'))],
+  ['힌트: ??? 칸은 내 일반용 칸 안·7색 다음', homeHtml.indexOf('내 일반용') >= 0 && homeHtml.indexOf('내 일반용') < homeHtml.indexOf('data-secret-hint') && homeHtml.indexOf('data-secret-hint') < homeHtml.indexOf('일반용 7종 하나씩')],
+  ['힌트: ??? 칸에 시크릿쿠폰·확률·마리 수는 없음', (() => {
     const block = /data-secret-hint[\s\S]*?<\/div>/.exec(homeHtml)?.[0] ?? ''
     return block.length > 0 && !/시크릿|마리|1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1/.test(block)
   })()],
   ['히든: 홈에 확률 안내 없음', !/10,?000\s*분의\s*1|1\s*\/\s*10,?000|0\.0001/.test(homeHtml)],
   ['히든: 관리자에 확률 안내 없음', !kintounPanelHtml.includes('검은용') && !/1\s*\/\s*10,?000|0\.0001/.test(kintounPanelHtml)],
   ['히든: 교환권 없는 학생에게 시크릿쿠폰 없음', !homeHtml.includes('시크릿') && !kintounPanelHtml.includes('시크릿')],
+  ['힌트: 검은용 등장 창 제목은 ???', blackRevealHtml.includes('aria-label="???"')],
+  ['힌트: 검은용 등장 창에 검은용 그림·안내', blackRevealHtml.includes('alt="검은용"') && blackRevealText.includes('어둠 속에서 검은용이 나타났어요!')],
+  ['힌트: 등장 창에 전설 세 문장 순서(전설 → 블랙드래곤(검용) → 밤)',
+    [BLACK_DRAGON_LEGEND_LINES[0], BLACK_DRAGON_LEGEND_LINES[1], BLACK_DRAGON_LEGEND_LINES[2]].every((line) => blackRevealText.includes(line)) &&
+    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[0]) < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[1]) &&
+    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[1]) < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[2])],
+  ['힌트: 등장 창 순서 — 나타났어요 → 전설 → 시크릿쿠폰 → 좋아!',
+    blackRevealText.indexOf('어둠 속에서 검은용이 나타났어요!') < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[0]) &&
+    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[2]) < blackRevealText.indexOf('검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.') &&
+    blackRevealText.indexOf('검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.') < blackRevealText.indexOf('좋아!')],
+  ['힌트: 등장 창에 확률 숫자는 없음', !/1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1|10,?000\s*분의/.test(blackRevealText)],
   ['근두운: 숙제 타이머에 근두운 줄', homeworkHtml.includes('aria-label="근두운 — 지금 공부 중인 친구"')],
   ['근두운: 학원 타이머에는 없음', !academyHtml.includes('aria-label="근두운 — 지금 공부 중인 친구"')],
   ['근두운: 세션 id 넘기면 바로 읽을 준비', (rendered['LiveKintounStrip(세션 있음)'] ?? '').includes('불러오는 중')],
