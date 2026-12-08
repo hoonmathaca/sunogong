@@ -245,6 +245,7 @@ python3 tools/make_color_dragons.py
   - 확률은 DB 함수 `roll_black_dragon()` 안에만 있고 **앱(anon)에는 실행 권한을 주지 않았다**. 학생·관리자 화면 어디에도 `1/1,000` 같은 안내를 쓰지 않는다.
   - 관리자 `실시간` 탭의 교환권 칸에서 **시크릿쿠폰도 사탕·1,000P·10,000P 와 똑같이** 보유 확인·사용 처리(차감)할 수 있다(가진 학생에게만 칩이 보인다). 사용 기록도 `ticket_uses` 에 `secret` 으로 남는다.
   - DB: `students.black_dragon_count`, `students.secret_tickets`, `exchange_secret_ticket()`, `use_ticket(..., 'secret')`, `roll_black_dragon()`.
+  - **2026-12-08 임시**: 첫 한 마리까지 1/10, 나온 뒤 원복 예정(`supabase/migrate-2026-12-08-black-dragon-first-only-10pct.sql`).
   - 검증: `supabase/verify-2026-11-22-secret-black-dragon.sql` — 40만 번 표본으로 확률을 확인하고, `set_config('sunogong.force_black','on')` 으로 검은용이 함께 나오는지·원래 용이 남는지·시크릿쿠폰 교환·사용까지 확인한 뒤 검증용 학생을 지운다.
 - **성구·일반용·교환권은 DB 에 따로 쌓인다** — `students.dragonballs`(`{"1":0,...,"7":0}`) 에 성구별 개수, `students.dragonball_count` 에 총합(합계는 항상 같도록 DB 제약), `students.dragons`(`{"red":0,...,"purple":0}`) 에 일반용, `students.rainbow_dragon_count` 에 무지개용, `students.candy_tickets`·`point_1000_tickets`·`point_10000_tickets` 에 교환권 장 수, `dragonball_grants.stars` 에 그때 나온 성구, `ticket_uses` 에 관리자가 사용 처리한 기록이 남는다.
 - **실명은 밖으로 나가지 않는다** — 서버 함수 `live_study_board()` 가 `nickname · status · started_at · seconds · is_me · dragonballs(성구 맵) · dragons(일반용) · rainbow_dragon_count` 만 돌려준다(실명·학년·학생 id 없음). 닉네임을 정하지 않은 학생은 `수련생` 으로 보인다.

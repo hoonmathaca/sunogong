@@ -3198,9 +3198,14 @@ alter table public.ticket_uses
   check (ticket in ('candy', 'point1000', 'point10000', 'secret'));
 
 -- ---------------------------------------------------------------------
--- 2. 검은용이 함께 나올지 — 1/1,000 (보너스)
+-- 2. 검은용이 함께 나올지 — 원래 1/1,000 (보너스)
+--    2026-12-08 부터 임시: 아직 아무도 검은용을 갖지 않았을 때만 1/10 로 굴린다.
+--    한 마리가 나오면(black_dragon_count > 0 인 학생이 생기면) 다시 안 나온다.
+--    되돌리는 방법: 아래 본문에서 exists 가드 두 줄을 지우고 random() < 0.001 로 되돌린다
+--    (supabase/migrate-2026-12-08-black-dragon-first-only-10pct.sql 머리말에 전문이 있다).
 --    · 앱(anon)에는 실행 권한을 주지 않는다 (함수 안에서만 쓴다)
 --    · 검증할 때는 set_config('sunogong.force_black','on'/'off',true) 로 결과를 고정한다
+--      (force_black 분기는 임시 모드보다 먼저라 그대로 쓸 수 있다)
 -- ---------------------------------------------------------------------
 create or replace function public.roll_black_dragon()
 returns boolean
@@ -3218,7 +3223,11 @@ begin
   if v_force = 'off' then
     return false;
   end if;
-  return random() < 0.001;
+  -- 2026-12-08 임시 이스터에그 모드: 아직 아무도 검은용을 갖지 않았을 때만 1/10 로 굴린다.
+  if exists (select 1 from public.students where coalesce(black_dragon_count, 0) > 0) then
+    return false;
+  end if;
+  return random() < 0.10;
 end;
 $$;
 
