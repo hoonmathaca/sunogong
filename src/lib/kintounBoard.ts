@@ -474,6 +474,18 @@ export const BLACK_DRAGON_LEGEND_LINES = [
 
 export const BLACK_DRAGON_LEGEND_TEXT = BLACK_DRAGON_LEGEND_LINES.join(' ')
 
+/** 등장 창에 실제로 그리는 전설 줄 — 문장 뜻은 그대로 두고 어절 경계에서만 끊는다.
+ *  둘째·셋째 문장을 그대로 두면 360px 에서 `…숨어 / 지내고 있었다는 거지.`,
+ *  `…옮겨 다닌다고 / 해.` 로 갈라져 `해.` 만 혼자 한 줄이 된다(2026-12-08 원장님 지시).
+ *  다섯 줄을 공백으로 이으면 `BLACK_DRAGON_LEGEND_TEXT` 와 같다. */
+export const BLACK_DRAGON_LEGEND_DISPLAY_LINES = [
+  '훈수학에는 아주 슬픈 전설이 있어…',
+  '어둠 속에서 태어나 색깔을 받지 못한 블랙드래곤(검용)이',
+  '숨어 지내고 있었다는 거지.',
+  '이 드래곤은 아무도 없는 밤이 되면',
+  '이 자리 저 자리 옮겨 다닌다고 해.',
+] as const
+
 /** 홈에 흐린 `???` 칸을 보여 줄 학생인지 — 검은용이 아직 한 마리도 없을 때 */
 export function showsSecretHint(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) === 0

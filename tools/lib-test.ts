@@ -235,6 +235,7 @@ import {
   normalizeGrantAmount,
   normalizeNickname,
   normalizeTicketCount,
+  BLACK_DRAGON_LEGEND_DISPLAY_LINES,
   BLACK_DRAGON_LEGEND_LINES,
   BLACK_DRAGON_LEGEND_TEXT,
   SECRET_HINT_MARK,
@@ -1138,6 +1139,29 @@ eq(
   [3, true, true, true],
 )
 eq('힌트: 블랙드래곤(검용) 표기', BLACK_DRAGON_LEGEND_TEXT.includes('블랙드래곤(검용)'), true)
+
+/* 등장 창의 표시 줄 — 뜻은 그대로, 어절에서 끊는다 (2026-12-08) */
+eq(
+  '힌트: 표시 줄 다섯 줄',
+  BLACK_DRAGON_LEGEND_DISPLAY_LINES.length,
+  5,
+)
+eq(
+  '힌트: 표시 줄을 이으면 같은 전설',
+  BLACK_DRAGON_LEGEND_DISPLAY_LINES.join(' '),
+  BLACK_DRAGON_LEGEND_TEXT,
+)
+eq(
+  '힌트: 표시 줄에 외톨이 줄(한 어절) 없음',
+  BLACK_DRAGON_LEGEND_DISPLAY_LINES.filter((line) => line.split(' ').length < 2),
+  [],
+)
+eq(
+  '힌트: 표시 줄은 모두 문장부호 뒤·어절 경계에서 끊는다',
+  BLACK_DRAGON_LEGEND_DISPLAY_LINES.every((line) => !line.startsWith(' ') && !line.endsWith(' ')),
+  true,
+)
+eq('힌트: 마지막 표시 줄', BLACK_DRAGON_LEGEND_DISPLAY_LINES[4], '이 자리 저 자리 옮겨 다닌다고 해.')
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
 eq('드래곤볼 힘: 일반용 1마리 = 성구 7개', dragonballPower({ dragonballs: { '1': 1, '2': 2 }, dragons: { red: 1 } }), 10)

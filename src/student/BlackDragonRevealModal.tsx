@@ -6,7 +6,7 @@
  * · 검은용 1마리 = 시크릿쿠폰 1장이라는 안내와 '좋아!' 버튼만 둔다.
  */
 import { Modal } from '../components/Modal'
-import { BLACK_DRAGON, BLACK_DRAGON_LEGEND_LINES } from '../lib/kintounBoard'
+import { BLACK_DRAGON, BLACK_DRAGON_LEGEND_DISPLAY_LINES } from '../lib/kintounBoard'
 
 interface BlackDragonRevealModalProps {
   open: boolean
@@ -38,12 +38,12 @@ export function BlackDragonRevealModal({ open, onClose }: BlackDragonRevealModal
         <p className="relative mt-2 text-center font-round text-[16px] font-extrabold text-[#252A38]">
           어둠 속에서 검은용이 나타났어요!
         </p>
-        {/* 전설 세 줄 — 홈에는 없는 이야기, 검은용을 본 이 순간에만 */}
+        {/* 전설 다섯 줄 — 어절에서 끊어 360px 에서도 외톨이 줄이 없다 */}
         <div
           className="relative mt-2 w-full break-keep rounded-xl bg-[#252A38]/[0.04] px-2.5 py-2 text-center text-[11px] font-semibold leading-[1.6] text-[#252A38]/65"
           data-black-dragon-legend=""
         >
-          {BLACK_DRAGON_LEGEND_LINES.map((line) => (
+          {BLACK_DRAGON_LEGEND_DISPLAY_LINES.map((line) => (
             <span key={line} className="block">
               {line}
             </span>

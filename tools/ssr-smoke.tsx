@@ -56,7 +56,7 @@ import { HomeworkSubmissionRow } from '../src/student/HomeworkSubmissionRow'
 import { DesktopBlockScreen } from '../src/components/DesktopBlockScreen'
 import type { FinishResult, HomeworkSubmission, Student, StudySession, StudentDayRecord } from '../src/lib/types'
 import { QUOTES } from '../src/lib/quotes'
-import { BLACK_DRAGON_LEGEND_LINES } from '../src/lib/kintounBoard'
+import { BLACK_DRAGON_LEGEND_DISPLAY_LINES, BLACK_DRAGON_LEGEND_TEXT } from '../src/lib/kintounBoard'
 
 /* 서버에는 localStorage 가 없어서, 관리자 화면(로그인 유지) 스모크용으로 최소 저장소를 흉내 낸다 */
 if (typeof globalThis.localStorage === 'undefined') {
@@ -1256,6 +1256,8 @@ const candyReadyHtml = rendered['CandyPickModal(성구 2개 고름)'] ?? ''
 const candyOneHtml = rendered['CandyPickModal(성구 1개만 고름)'] ?? ''
 const blackRevealHtml = rendered['BlackDragonRevealModal(검은용 등장)'] ?? ''
 const blackRevealText = blackRevealHtml.replace(/<!--[^>]*-->/g, '').replace(/\s+/g, ' ')
+/* 전설 표시 줄 — `data-black-dragon-legend` 안의 block span 글자만 */
+const legendDisplayLines = [...(/data-black-dragon-legend[\s\S]*?<\/div>/.exec(blackRevealHtml)?.[0] ?? '').matchAll(/<span class="block">([^<]*)<\/span>/g)].map((m) => m[1])
 const kintounChecks: [string, boolean][] = [
   ['근두운: 홈에 근두운 카드', homeHtml.includes('근두운')],
   ['근두운: 홈에 내 드래곤볼', homeHtml.includes('내 드래곤볼')],
@@ -1328,13 +1330,15 @@ const kintounChecks: [string, boolean][] = [
   ['히든: 교환권 없는 학생에게 시크릿쿠폰 없음', !homeHtml.includes('시크릿') && !kintounPanelHtml.includes('시크릿')],
   ['힌트: 검은용 등장 창 제목은 ???', blackRevealHtml.includes('aria-label="???"')],
   ['힌트: 검은용 등장 창에 검은용 그림·안내', blackRevealHtml.includes('alt="검은용"') && blackRevealText.includes('어둠 속에서 검은용이 나타났어요!')],
-  ['힌트: 등장 창에 전설 세 문장 순서(전설 → 블랙드래곤(검용) → 밤)',
-    [BLACK_DRAGON_LEGEND_LINES[0], BLACK_DRAGON_LEGEND_LINES[1], BLACK_DRAGON_LEGEND_LINES[2]].every((line) => blackRevealText.includes(line)) &&
-    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[0]) < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[1]) &&
-    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[1]) < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[2])],
+  /* 표시 줄 — 화면에는 어절에서 끊은 다섯 줄이 그대로 나온다 (2026-12-08) */
+  ['힌트: 등장 창에 전설 다섯 줄 그대로',
+    legendDisplayLines.length === BLACK_DRAGON_LEGEND_DISPLAY_LINES.length &&
+    legendDisplayLines.every((line, i) => line === BLACK_DRAGON_LEGEND_DISPLAY_LINES[i]),
+    legendDisplayLines.join(' / ')],
+  ['힌트: 다섯 줄을 이으면 세 문장 전설', legendDisplayLines.join(' ') === BLACK_DRAGON_LEGEND_TEXT],
   ['힌트: 등장 창 순서 — 나타났어요 → 전설 → 시크릿쿠폰 → 좋아!',
-    blackRevealText.indexOf('어둠 속에서 검은용이 나타났어요!') < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[0]) &&
-    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_LINES[2]) < blackRevealText.indexOf('검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.') &&
+    blackRevealText.indexOf('어둠 속에서 검은용이 나타났어요!') < blackRevealText.indexOf(BLACK_DRAGON_LEGEND_DISPLAY_LINES[0]) &&
+    blackRevealText.indexOf(BLACK_DRAGON_LEGEND_DISPLAY_LINES[4]) < blackRevealText.indexOf('검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.') &&
     blackRevealText.indexOf('검은용 1마리를 시크릿쿠폰 1장으로 바꿀 수 있어요.') < blackRevealText.indexOf('좋아!')],
   ['힌트: 등장 창에 확률 숫자는 없음', !/1\s*\/\s*3|1\s*\/\s*1,?000|0\.0{2,}1|10,?000\s*분의/.test(blackRevealText)],
   ['근두운: 숙제 타이머에 근두운 줄', homeworkHtml.includes('aria-label="근두운 — 지금 공부 중인 친구"')],
