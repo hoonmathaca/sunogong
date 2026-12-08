@@ -460,6 +460,13 @@ export function canExchangeSecretTicket(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) > 0
 }
 
+/** 도감 7색 아래 흐린 `???` 힌트 — 아직 검은용이 없는 학생에게만 보인다 (존재·확률은 알리지 않는다) */
+export const SECRET_HINT_TEXT = '7색 말고 뭔가 더 숨어 있다는 소문이 있어…'
+
+export function showsSecretHint(rawBlack: unknown): boolean {
+  return normalizeBlackDragon(rawBlack) === 0
+}
+
 /** 아직 한 마리도 없는 드래곤 맵 */
 export const EMPTY_DRAGONS: DragonMap = {
   red: 0,

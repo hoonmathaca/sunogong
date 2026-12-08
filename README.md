@@ -240,12 +240,12 @@ python3 tools/make_color_dragons.py
   - **아이콘** — 일반용 7종은 무지개 신룡 그림의 색만 바꿔 **한 가족처럼 통일**했다(`public/dragonballs/dragon-red.png` ~ `dragon-purple.png`, `tools/make_color_dragons.py`). 무지개용은 기존 신룡 그림 그대로. 교환권 아이콘은 `ticket-candy.png` · `ticket-1000.png` · `ticket-10000.png`(같은 스크립트가 만든다).
   - **예전 데이터** — 만들어 둔 무지개 볼(`rainbow_ball_count`)은 같은 값(성구 7개)으로 만든 일반용 1마리로 옮기고 `rainbow_ball_count` 는 0 으로 정리한다(색은 학생 id 로 정해져 다시 실행해도 같다). 2026-11-22 이관에서 이지빈 학생의 무지개 볼 1개가 **노란용** 1마리가 됐다.
 - **🖤 히든 검은용 · 시크릿쿠폰 (2026-11-22, 학생 화면에는 설명하지 않는다)** — 일반용이 태어날 때와 무지개용이 만들어질 때 **1/1,000 확률로 검은용이 '보너스'로 함께** 나온다. 원래 나온 일반용·무지개용은 그대로 남으므로 학생이 손해 보지 않는다.
-  - 검은용은 **가진 학생에게만** 홈의 일반용 칸 옆에 `검은용 N마리` 로 보이고, `검은용 → 시크릿쿠폰` 버튼이 생긴다(검은용 1마리 = 시크릿쿠폰 1장). 검은용이 없는 학생 화면에는 관련 문구·확률·아이콘이 전혀 나오지 않는다(테스트로 확인).
+  - 검은용은 **가진 학생에게만** 홈의 일반용 칸 옆에 `검은용 N마리` 로 보이고, `검은용 → 시크릿쿠폰` 버튼이 생긴다(검은용 1마리 = 시크릿쿠폰 1장). 검은용이 **없는** 학생 화면에는 `검은용`·`시크릿쿠폰`·확률·검은 아이콘이 전혀 나오지 않고, 대신 일반용 7색 그리드 바로 아래에 **점선 회색 박스의 흐린 `???` 힌트 한 줄**(`??? 7색 말고 뭔가 더 숨어 있다는 소문이 있어…`)만 보인다(테스트로 확인). 검은용을 가진 학생에게는 이 힌트가 숨는다.
   - 아이콘 `public/dragonballs/dragon-black.png` — 다른 7색과 같은 그림에 아주 어두운 색만 입혀 한 가족처럼 보인다. 시크릿쿠폰 아이콘은 `ticket-secret.png`.
   - 확률은 DB 함수 `roll_black_dragon()` 안에만 있고 **앱(anon)에는 실행 권한을 주지 않았다**. 학생·관리자 화면 어디에도 `1/1,000` 같은 안내를 쓰지 않는다.
   - 관리자 `실시간` 탭의 교환권 칸에서 **시크릿쿠폰도 사탕·1,000P·10,000P 와 똑같이** 보유 확인·사용 처리(차감)할 수 있다(가진 학생에게만 칩이 보인다). 사용 기록도 `ticket_uses` 에 `secret` 으로 남는다.
   - DB: `students.black_dragon_count`, `students.secret_tickets`, `exchange_secret_ticket()`, `use_ticket(..., 'secret')`, `roll_black_dragon()`.
-  - **2026-12-08 임시**: 첫 한 마리까지 1/10, 나온 뒤 원복 예정(`supabase/migrate-2026-12-08-black-dragon-first-only-10pct.sql`).
+  - **2026-12-08 임시**: 첫 한 마리까지 **1/3**, 나온 뒤 원복 예정(`supabase/migrate-2026-12-08-black-dragon-first-only-third.sql`, 이전 임시값 1/10 = `..-10pct.sql`).
   - 검증: `supabase/verify-2026-11-22-secret-black-dragon.sql` — 40만 번 표본으로 확률을 확인하고, `set_config('sunogong.force_black','on')` 으로 검은용이 함께 나오는지·원래 용이 남는지·시크릿쿠폰 교환·사용까지 확인한 뒤 검증용 학생을 지운다.
 - **성구·일반용·교환권은 DB 에 따로 쌓인다** — `students.dragonballs`(`{"1":0,...,"7":0}`) 에 성구별 개수, `students.dragonball_count` 에 총합(합계는 항상 같도록 DB 제약), `students.dragons`(`{"red":0,...,"purple":0}`) 에 일반용, `students.rainbow_dragon_count` 에 무지개용, `students.candy_tickets`·`point_1000_tickets`·`point_10000_tickets` 에 교환권 장 수, `dragonball_grants.stars` 에 그때 나온 성구, `ticket_uses` 에 관리자가 사용 처리한 기록이 남는다.
 - **실명은 밖으로 나가지 않는다** — 서버 함수 `live_study_board()` 가 `nickname · status · started_at · seconds · is_me · dragonballs(성구 맵) · dragons(일반용) · rainbow_dragon_count` 만 돌려준다(실명·학년·학생 id 없음). 닉네임을 정하지 않은 학생은 `수련생` 으로 보인다.

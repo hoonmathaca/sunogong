@@ -235,6 +235,7 @@ import {
   normalizeGrantAmount,
   normalizeNickname,
   normalizeTicketCount,
+  SECRET_HINT_TEXT,
   SECRET_TICKET,
   SHENRON_ICON,
   SHENRON_SUMMON_TITLE,
@@ -247,6 +248,7 @@ import {
   ticketTotal,
   NICKNAME_MAX,
   pausedLabels,
+  showsSecretHint,
   tickSeconds,
   uniqueLabels,
   validateNickname,
@@ -1106,6 +1108,20 @@ eq(
   '히든: 요약 문구에 시크릿 포함',
   ticketSummaryText({ candy: 0, point1000: 0, point10000: 0, secret: 1 }),
   '시크릿쿠폰 1장',
+)
+
+/* 힌트 — 검은용이 아직 없는 학생에게만 흐린 `???` 한 줄 */
+eq('힌트: 검은용이 없으면 보인다', [showsSecretHint(0), showsSecretHint(undefined), showsSecretHint(null)], [true, true, true])
+eq('힌트: 검은용이 있으면 숨긴다', [showsSecretHint(1), showsSecretHint('2')], [false, false])
+eq(
+  '힌트: 문구에 검은용·시크릿·블랙·확률 없음',
+  [
+    SECRET_HINT_TEXT.includes('검은'),
+    SECRET_HINT_TEXT.includes('시크릿'),
+    SECRET_HINT_TEXT.includes('블랙'),
+    /\d+\s*분의|\d\s*\/\s*[\d,]+|0\.\d|퍼센트|%/.test(SECRET_HINT_TEXT),
+  ],
+  [false, false, false, false],
 )
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
