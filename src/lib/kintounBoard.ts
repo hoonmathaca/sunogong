@@ -461,7 +461,12 @@ export function canExchangeSecretTicket(rawBlack: unknown): boolean {
 }
 
 /** 도감 7색 아래 흐린 `???` 힌트 — 아직 검은용이 없는 학생에게만 보인다 (존재·확률은 알리지 않는다) */
-export const SECRET_HINT_TEXT = '7색 말고 뭔가 더 숨어 있다는 소문이 있어…'
+export const SECRET_HINT_LINES = [
+  '어둠 속에서 태어나 색을 받지 못한 용이 있다는 전설이 있어…',
+  '아무도 없는 밤이면 이 자리 저 자리 옮겨 다닌다고 해.',
+] as const
+
+export const SECRET_HINT_TEXT = SECRET_HINT_LINES.join(' ')
 
 export function showsSecretHint(rawBlack: unknown): boolean {
   return normalizeBlackDragon(rawBlack) === 0

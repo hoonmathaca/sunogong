@@ -235,6 +235,7 @@ import {
   normalizeGrantAmount,
   normalizeNickname,
   normalizeTicketCount,
+  SECRET_HINT_LINES,
   SECRET_HINT_TEXT,
   SECRET_TICKET,
   SHENRON_ICON,
@@ -1123,6 +1124,8 @@ eq(
   ],
   [false, false, false, false],
 )
+eq('힌트: 전설 문구 두 줄·순서', [SECRET_HINT_LINES.length, SECRET_HINT_LINES[0].includes('전설'), SECRET_HINT_LINES[1].includes('밤')], [2, true, true])
+eq('힌트: 전설 문구는 색을 받지 못한 용까지만', [SECRET_HINT_TEXT.includes('색을 받지 못한 용'), SECRET_HINT_TEXT.includes('드래곤')], [true, false])
 
 /* 드래곤볼 힘 — 바꿔도 랭킹이 급격히 떨어지지 않게 쓴 만큼 센다 */
 eq('드래곤볼 힘: 일반용 1마리 = 성구 7개', dragonballPower({ dragonballs: { '1': 1, '2': 2 }, dragons: { red: 1 } }), 10)

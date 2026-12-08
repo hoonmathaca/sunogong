@@ -41,7 +41,7 @@ import {
   pausedLabels,
   showsSecretHint,
   RAINBOW_DRAGON,
-  SECRET_HINT_TEXT,
+  SECRET_HINT_LINES,
   SHENRON_ICON,
   SHENRON_SUMMON_TITLE,
   summonMessage,
@@ -650,9 +650,16 @@ export function LiveKintounCard({ studentId }: LiveKintounCardProps): JSX.Elemen
 
           {/* 흐린 힌트 — 검은용을 아직 없는 학생에게만 (존재·확률은 알리지 않는다) */}
           {showsSecretHint(black) ? (
-            <div className="mt-1.5 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-2 py-1.5" data-secret-hint="">
-              <span className="shrink-0 text-[12px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
-              <span className="text-[10px] font-semibold leading-tight text-[#252A38]/40">{SECRET_HINT_TEXT}</span>
+            <div
+              className="mt-1.5 flex flex-col items-center justify-center rounded-xl border border-dashed border-[#252A38]/15 bg-[#252A38]/[0.04] px-2 py-1.5 text-center"
+              data-secret-hint=""
+            >
+              <span className="text-[12px] font-extrabold tracking-[0.15em] text-[#252A38]/35">???</span>
+              <span className="mt-0.5 text-[10px] font-semibold leading-[1.5] text-[#252A38]/40">
+                {SECRET_HINT_LINES[0]}
+                <br />
+                {SECRET_HINT_LINES[1]}
+              </span>
             </div>
           ) : null}
 
