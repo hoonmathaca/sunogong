@@ -530,7 +530,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
         loading={notices.loading}
         error={notices.error}
         variant="list"
-        open={noticeListOpen}
+        open={Boolean(student) && noticeListOpen}
         onClose={() => setNoticeListOpen(false)}
         onSeen={notices.markSeen}
         onRetry={notices.reload}
