@@ -10,6 +10,7 @@ import {
   AI_FEEDBACK_UNDERSTOOD_LABEL,
   AI_FEEDBACK_UNDERSTOOD_NOTICE,
   aiFeedbackOf,
+  canRequestAiAnswer,
   formatQuestionTime,
   isAnswered,
   type AiFeedback,
@@ -36,6 +37,8 @@ interface AiAnswerBlockProps {
  *   이미 저장된 풀이가 있으면 다시 부르지 않고 그대로 보여 준다 (중복 과금 방지).
  * · AI 답변은 틀릴 수 있으니 항상 안내 문구를 함께 보여 준다.
  * · 선생님(선오공이) 답변과는 다른 칸으로 두어, 선생님 답변이 먼저 잘 보이게 한다.
+ * · **선생님이 이미 답변을 단 질문에는 「AI에게 물어보기」 버튼을 보여 주지 않는다** — 이미 받아 둔 AI 풀이는
+ *   그대로 보여 준다 (2026-12-09 원장님: "선생님답변을 먼저 받은건 ai답변을 못받게 막아").
  */
 export function AiAnswerBlock({
   question,
@@ -44,7 +47,7 @@ export function AiAnswerBlock({
   onBusyChange,
   onFeedbackChange,
   compact = false,
-}: AiAnswerBlockProps): JSX.Element {
+}: AiAnswerBlockProps): JSX.Element | null {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [answer, setAnswer] = useState((question.ai_answer ?? '').trim())
@@ -213,6 +216,10 @@ export function AiAnswerBlock({
       </div>
     )
   }
+
+  /* 선생님이 이미 답변을 단 질문 — AI 풀이를 새로 받는 버튼을 렌더하지 않는다.
+   * 이미 받아 둔 AI 풀이는 위에서 그대로 보여 준 뒤 여기로 내려온다. */
+  if (!canRequestAiAnswer(question)) return null
 
   return (
     <div className="mx-3 mb-3 rounded-2xl border border-[#1D4A9B]/10 bg-[#F7FAFF] p-3">

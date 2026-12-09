@@ -388,6 +388,8 @@ interface QuestionRow {
   ai_answer: string | null
   ai_answered_at: string | null
   ai_started_at: string | null
+  /** 선생님 답변 시각 — 있으면 AI 풀이를 새로 만들지 않는다 (2026-12-09 원장님 지시) */
+  answered_at: string | null
   /** 친구들의 질문방 제목 — AI 가 만든 제목을 넣을 때 이미 있으면 건드리지 않는다 */
   room_title: string | null
 }
@@ -453,7 +455,7 @@ async function rest(
   return { ok: response.ok, status: response.status, data }
 }
 
-const QUESTION_FIELDS = 'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at,room_title'
+const QUESTION_FIELDS = 'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at,answered_at,room_title'
 
 async function readQuestion(questionId: string): Promise<QuestionRow | null> {
   const res = await rest(
@@ -500,6 +502,7 @@ async function claimQuestion(questionId: string, curriculum: string): Promise<Qu
   const query =
     `study_questions?id=eq.${encodeURIComponent(questionId)}` +
     `&ai_answer=is.null` +
+    `&answered_at=is.null` +
     `&or=(ai_started_at.is.null,ai_started_at.lt.${stale})`
   const res = await rest(query, {
     method: 'PATCH',
@@ -533,13 +536,20 @@ async function saveAnswer(
     /** AI 가 만든 질문방 제목 — 제목이 비었을 때만 넣는다 (이미 있으면 덮어쓰지 않는다) */
     room_title?: string
   },
-): Promise<void> {
-  const res = await rest(`study_questions?id=eq.${encodeURIComponent(questionId)}`, {
+): Promise<boolean> {
+  /* 조건부 저장 — 풀이를 만드는 사이 선생님이 답을 달았거나 다른 창이 먼저 저장했으면 0행이 온다.
+   * 그때는 AI 풀이를 덮어쓰지 않는다 (2026-12-09 원장님: "선생님답변을 먼저 받은건 ai답변을 못받게"). */
+  const query =
+    `study_questions?id=eq.${encodeURIComponent(questionId)}` +
+    `&answered_at=is.null` +
+    `&ai_answer=is.null`
+  const res = await rest(query, {
     method: 'PATCH',
     body: { ...patch, ai_started_at: null },
-    prefer: 'return=minimal',
+    prefer: 'return=representation',
   })
   if (!res.ok) throw new Error(`question_save_failed_${res.status}`)
+  return Array.isArray(res.data) && res.data.length > 0
 }
 
 /* ------------------------------------------------------------------ */
@@ -736,6 +746,7 @@ const MESSAGES: Record<string, string> = {
   ai_failed: 'AI 풀이를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   ai_empty: 'AI가 풀이를 쓰지 못했어요. 문제를 다시 찍어 올려 주세요.',
   ai_truncated: '풀이가 길어 끝까지 쓰지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  answered_by_teacher: '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.',
   save_failed: '풀이는 만들었지만 저장하지 못했어요. 다시 시도해 주세요.',
 }
 
@@ -795,6 +806,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return
     }
 
+    /* 선생님이 답을 단 질문에는 새 AI 풀이를 만들지 않는다 (2026-12-09 원장님 지시).
+     * 이미 받아 둔 AI 풀이가 있는 질문은 위 캐시 응답으로 그대로 보여 준다 — 기존 12건 보존. */
+    if (question.answered_at) {
+      fail(res, 409, 'answered_by_teacher', MESSAGES.answered_by_teacher)
+      return
+    }
+
     /* 요청한 과정 → 질문에 저장된 과정 → 학생 학년·학기 기본 과정 순서로 정한다 */
     const requested = String(body.curriculum ?? '').trim()
     const course = isCourse(requested)
@@ -825,6 +843,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           cached: true,
           ...(fresh.room_title ? { roomTitle: fresh.room_title } : {}),
         })
+        return
+      }
+      /* 잠금을 못 잡은 사이 선생님이 답을 달았을 수 있다 */
+      if (fresh?.answered_at) {
+        fail(res, 409, 'answered_by_teacher', MESSAGES.answered_by_teacher)
         return
       }
       fail(res, 409, 'busy', MESSAGES.busy)
@@ -887,8 +910,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const existingTitle = (claim.room_title ?? '').trim()
     const roomTitle = split.title && !existingTitle ? split.title : ''
 
+    let stored = false
     try {
-      await saveAnswer(questionId, {
+      stored = await saveAnswer(questionId, {
         ai_answer: saved,
         ai_answered_at: answeredAt,
         ai_model: AI_MODEL,
@@ -898,6 +922,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     } catch (error) {
       console.warn('[sunogong] AI 풀이 저장 실패:', error)
       fail(res, 500, 'save_failed', MESSAGES.save_failed)
+      return
+    }
+
+    /* 저장 직전에 선생님이 답을 달았다 — 만든 풀이는 버리고 잠금만 푼다 */
+    if (!stored) {
+      await releaseClaim(questionId)
+      fail(res, 409, 'answered_by_teacher', MESSAGES.answered_by_teacher)
       return
     }
 

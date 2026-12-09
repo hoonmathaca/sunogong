@@ -114,6 +114,7 @@ export function kstTodayStartIso(now: number = Date.now()): string {
 export function aiErrorMessage(code: string | null | undefined, message?: string | null, status?: number): string {
   if (message && message.trim()) return message.trim()
   const key = (code ?? '').trim()
+  if (key === 'answered_by_teacher') return '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.'
   if (key === 'busy' || status === 409) return '지금 이 문제의 풀이를 만들고 있어요. 조금만 기다려 주세요.'
   if (key === 'daily_limit' || status === 429) {
     return '오늘은 AI 풀이를 충분히 받았어요. 내일 다시 물어보거나 선생님께 올려 주세요.'

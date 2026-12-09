@@ -85,6 +85,16 @@ export function hasAiAnswer(question: StudyQuestion): boolean {
   return Boolean(question.ai_answer && question.ai_answer.trim())
 }
 
+/**
+ * 🤖 AI 풀이를 새로 물어볼 수 있는지 — 선생님이 답변을 단 질문은 막는다 (2026-12-09 원장님 지시:
+ * "선생님답변을 먼저 받은건 ai답변을 못받게 막아").
+ * 이미 받아 둔 AI 풀이는 이 함수와 상관없이 그대로 보여 준다(읽기만 한다).
+ * 서버(api/ask-ai.ts)도 같은 조건으로 409 answered_by_teacher 를 돌려준다.
+ */
+export function canRequestAiAnswer(question: StudyQuestion): boolean {
+  return !isAnswered(question)
+}
+
 /** 지금 이 질문에 이해 여부를 고를 수 있는지 — AI 풀이가 있고, 선생님 답변이 아직 없을 때 */
 export function canGiveAiFeedback(question: StudyQuestion): boolean {
   return hasAiAnswer(question) && !isAnswered(question)

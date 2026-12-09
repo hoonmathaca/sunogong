@@ -106,6 +106,7 @@ import {
   answerStateLabel,
   canCompleteWithAi,
   canGiveAiFeedback,
+  canRequestAiAnswer,
   cleanupCutoffIso,
   countAiUnderstood,
   countNeedsTeacher,
@@ -1323,6 +1324,16 @@ eq('질문: 답변 없음', isAnswered(questionBase), false)
 eq('질문: 빈 답변은 답변 아님', isAnswered({ ...questionBase, answer: '   ' }), false)
 eq('질문: 답변 있음', isAnswered(answeredQuestion), true)
 eq('질문: 사진만 보낸 답변도 답변 완료', isAnswered({ ...questionBase, answer: null, answered_at: '2026-11-21T00:00:00Z' }), true)
+/* 2026-12-09 원장님 지시 — 선생님 답변을 먼저 받은 질문은 AI 풀이를 새로 받지 않는다 */
+eq('AI 요청: 답변 없는 질문은 물어볼 수 있다', canRequestAiAnswer(questionBase), true)
+eq('AI 요청: 선생님 답변이 있으면 막는다', canRequestAiAnswer(answeredQuestion), false)
+eq('AI 요청: 사진만 보낸 답변도 막는다', canRequestAiAnswer({ ...questionBase, answer: null, answered_at: '2026-11-21T00:00:00Z' }), false)
+eq('AI 요청: 답변 글이 비어 있어도 answered_at 이 있으면 막는다', canRequestAiAnswer({ ...questionBase, answer: '   ', answered_at: '2026-11-21T00:00:00Z' }), false)
+eq(
+  'AI 요청: 이미 받은 AI 풀이가 있어도 답변 전이면 물어볼 수 있다(캐시)',
+  canRequestAiAnswer({ ...questionBase, ai_answer: '1단계: 풀이' }),
+  true,
+)
 eq('질문: 새 답변(안 읽음)', isUnreadAnswer(answeredQuestion), true)
 eq('질문: 읽은 답변은 배지 없음', isUnreadAnswer(readQuestion), false)
 eq('질문: 답변 대기에는 새 답변 없음', isUnreadAnswer(questionBase), false)
@@ -2667,6 +2678,8 @@ eq('AI 오류: 만들고 있어요', aiErrorMessage('busy').includes('만들고 
 eq('AI 오류: 하루 한도(상태만)', aiErrorMessage(undefined, undefined, 429).includes('충분히'), true)
 eq('AI 오류: 사진', aiErrorMessage('photo_type').includes('다시 찍어'), true)
 eq('AI 오류: 준비 중', aiErrorMessage('not_configured').includes('준비 중'), true)
+eq('AI 오류: 선생님 답변 뒤 요청은 막는다', aiErrorMessage('answered_by_teacher'), '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.')
+eq('AI 오류: 상태 409 만 와도 busy 로 읽지 않는다', aiErrorMessage('answered_by_teacher', null, 409), '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.')
 eq('AI 오류: 모르는 오류', aiErrorMessage('who_knows').includes('다시 시도'), true)
 eq('AI 풀이 다듬기', trimAiAnswer('  가\r\n나  '), '가\n나')
 eq('AI 풀이: 별표 굵게 지움', trimAiAnswer('**답: x = 4**'), '답: x = 4')
@@ -2764,6 +2777,14 @@ eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: ''
   eq('AI: 서버는 이미 있는 제목을 덮어쓰지 않는다', serverSource.includes('claim.room_title') && serverSource.includes('split.title && !existingTitle'), true)
   eq('AI: 서버는 room_published 를 건드리지 않는다', /room_published\s*:/.test(serverSource), false)
   eq('AI: 서버 응답에 roomTitle 이 있다', serverSource.includes('...(roomTitle ? { roomTitle } : {})'), true)
+  /* 2026-12-09 원장님 지시 — 선생님 답변을 먼저 받은 질문은 AI 풀이를 막는다 */
+  eq('AI: 서버가 answered_at 을 읽는다', serverSource.includes('answered_at') && serverSource.includes("'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at,answered_at,room_title'"), true)
+  eq('AI: 서버가 답변 완료 질문을 409 answered_by_teacher 로 막는다', serverSource.includes("fail(res, 409, 'answered_by_teacher', MESSAGES.answered_by_teacher)"), true)
+  eq('AI: 차단 안내 문구', serverSource.includes("answered_by_teacher: '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.'"), true)
+  eq('AI: 잠금에 answered_at=is.null 이 들어간다', serverSource.includes('`&answered_at=is.null`'), true)
+  eq('AI: 저장도 answered_at·ai_answer 조건부 + 행 수 확인', serverSource.includes("`&answered_at=is.null` +") && serverSource.includes("`&ai_answer=is.null`") && serverSource.includes("prefer: 'return=representation'") && serverSource.includes('if (!stored)'), true)
+  eq('AI: 저장 0행이면 잠금을 푼다', /if \(!stored\) \{\s*\n\s*await releaseClaim\(questionId\)/.test(serverSource), true)
+  eq('AI: 캐시 응답은 답변 완료보다 먼저(기존 풀이 보존)', serverSource.indexOf('question.ai_answer && question.ai_answer.trim()') < serverSource.indexOf('if (question.answered_at)'), true)
   eq('AI: 제목 줄을 줄일 때도 남긴다', serverSource.includes('맨 첫 줄의 "제목:" 줄은 지우지 말고'), true)
   eq('AI: 서버 풀이도 ^ 를 위첨자로 바꾼다', serverSource.includes('function superscriptExponents(') && serverSource.includes("'⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'"), true)
   eq('AI: 서버 다듬기가 위첨자 변환을 거친다', /superscriptExponents\(\s*\n?\s*\(answer/.test(serverSource), true)

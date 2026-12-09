@@ -54,6 +54,8 @@ async function run<T>(
 /** 표·버킷·용량·형식 오류를 읽을 수 있는 말로 */
 export function describeQuestionError(message: string): string {
   const lower = (message ?? '').toLowerCase()
+  /* 선생님이 먼저 답한 질문에 AI 풀이를 요청한 경우 (서버 409 answered_by_teacher, 2026-12-09) */
+  if (lower.includes('answered_by_teacher')) return '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.'
   if (
     lower.includes('study_questions') ||
     lower.includes('bucket not found') ||
