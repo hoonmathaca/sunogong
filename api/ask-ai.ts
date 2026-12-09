@@ -204,6 +204,12 @@ function buildAiSystemPrompt(course: string): string {
     '· "~합니다 / ~입니다 / ~세요 / ~해요" 같은 존댓말은 절대 쓰지 않는다.',
     '· "~이다 / ~한다 / ~하자" 같은 딱딱한 문어체도 쓰지 않는다. 예) "AC를 긋고 G라고 하면 돼. EG = 2야."',
     '',
+    '[제목 — 맨 첫 줄]',
+    '· 답변 맨 첫 줄에 「제목: 핵심 키워드」 형식으로 한 줄 쓰고, 빈 줄 하나를 둔 다음 풀이를 시작한다.',
+    '· 제목은 20자 이내로 문제의 핵심 개념만 쓴다. 예) 제목: 닮음비 / 제목: 피타고라스 정리 / 제목: 확률의 곱셈 / 제목: 작도 순서',
+    '· 제목에 따옴표·마침표·물음표 같은 문장부호는 쓰지 않는다. 인사나 문제 설명은 넣지 않는다.',
+    '· 「선생님께 물어보자」로 끝내는 문제도 제목은 맨 첫 줄에 쓴다.',
+    '',
     '[쓰는 법 — 짧게, 핵심만]',
     '1. 구하는 것을 한 줄로 적는다. 인사·사족·문제 설명 반복은 쓰지 않는다.',
     '2. 풀이는 2~3단계만 쓴다. 각 단계는 "왜 그렇게 하는지" 한 줄과 짧은 식 하나로 끝낸다.',
@@ -282,6 +288,50 @@ function trimAiAnswer(answer: string | null | undefined, max: number = ANSWER_MA
   return text.length > max ? text.slice(0, max) : text
 }
 
+/** AI 가 쓴 제목 줄 — 「제목: 닮음비」·「제목：닮음비」(전각 콜론) */
+const AI_TITLE_LINE = /^제목\s*[:：]\s*(.*)$/
+/** 질문방 제목 최대 글자 수 (src/lib/questionRoom.ts 의 ROOM_TITLE_MAX·DB check 와 같다) */
+const ROOM_TITLE_MAX = 40
+
+/** 제목 다듬기 — 질문방 제목과 같은 규칙(공백 정리·40자) + AI 가 붙인 따옴표·끝 문장부호만 뗀다 */
+function cleanAiTitle(value: string | null | undefined): string {
+  const text = (value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, ROOM_TITLE_MAX)
+    .replace(/^["'“”‘’`「『]+/, '')
+    .replace(/["'“”‘’`」』]+$/, '')
+    .replace(/[.?!,]+$/, '')
+  return text.trim()
+}
+
+/** AI 가 가끔 섞어 쓰는 별표 굵게(**)를 글자만 남긴다 */
+function stripAiMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+}
+
+/**
+ * AI 답변 첫 줄의 「제목: …」을 떼어 낸다 (2026-12-09 원장님: "ai가 답변달때 제목도 간단하게 달아주면 좋겠음").
+ *  · 첫 줄(앞의 빈 줄은 건너뛴다)이 제목 줄이면 제목을 다듬어 돌려주고 본문에서는 그 줄과 빈 줄을 뺀다.
+ *  · 제목 줄이 없거나 제목이 비었으면 제목 없이 본문만 — 지금처럼 동작한다.
+ *  · src/lib/aiAnswer.ts 의 같은 이름 함수와 규칙이 같아야 한다 (tools/lib-test.ts 가 본다).
+ */
+function splitAiTitleLine(answer: string | null | undefined): { title: string; body: string } {
+  const text = (answer ?? '').replace(/\r\n/g, '\n').replace(/^\uFEFF/, '')
+  const lines = text.split('\n')
+  let first = 0
+  while (first < lines.length && (lines[first] ?? '').trim() === '') first += 1
+  const match = AI_TITLE_LINE.exec(stripAiMarkdown(lines[first] ?? '').trim())
+  if (!match) return { title: '', body: text.trim() }
+
+  const title = cleanAiTitle(match[1])
+  const body = lines.slice(first + 1).join('\n').replace(/^\s+/, '')
+  return { title, body }
+}
+
 /* Vercel(Node) 런타임 최소 타입 — @types/node 없이도 빌드되도록 직접 적는다 */
 declare const process: { env: Record<string, string | undefined> }
 declare const console: { warn: (...args: unknown[]) => void }
@@ -338,6 +388,8 @@ interface QuestionRow {
   ai_answer: string | null
   ai_answered_at: string | null
   ai_started_at: string | null
+  /** 친구들의 질문방 제목 — AI 가 만든 제목을 넣을 때 이미 있으면 건드리지 않는다 */
+  room_title: string | null
 }
 
 function env(name: string): string {
@@ -401,7 +453,7 @@ async function rest(
   return { ok: response.ok, status: response.status, data }
 }
 
-const QUESTION_FIELDS = 'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at'
+const QUESTION_FIELDS = 'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at,room_title'
 
 async function readQuestion(questionId: string): Promise<QuestionRow | null> {
   const res = await rest(
@@ -473,7 +525,14 @@ async function releaseClaim(questionId: string): Promise<void> {
 
 async function saveAnswer(
   questionId: string,
-  patch: { ai_answer: string; ai_answered_at: string; ai_model: string; curriculum: string },
+  patch: {
+    ai_answer: string
+    ai_answered_at: string
+    ai_model: string
+    curriculum: string
+    /** AI 가 만든 질문방 제목 — 제목이 비었을 때만 넣는다 (이미 있으면 덮어쓰지 않는다) */
+    room_title?: string
+  },
 ): Promise<void> {
   const res = await rest(`study_questions?id=eq.${encodeURIComponent(questionId)}`, {
     method: 'PATCH',
@@ -620,9 +679,11 @@ async function askClaude(input: {
    * 단, 이미 오래 걸렸으면 줄이기를 건너뛴다 — 줄이기까지 하다 60초를 넘겨 풀이를 통째로 잃는 것보다 낫다
    * (2026-12-08: 어려운 도형 문제에서 줄이기 요청 뒤 FUNCTION_INVOCATION_TIMEOUT) */
   const trimmed = answer.trim()
+  /* 제목 줄은 본문 글자 수에서 빼고 센다 — 아이가 읽는 풀이만 500자 안쪽이면 된다 (2026-12-09) */
+  const bodyLength = splitAiTitleLine(trimmed).body.length
   if (
     !stopReason.includes('max_tokens') &&
-    trimmed.length > ANSWER_SOFT_MAX &&
+    bodyLength > ANSWER_SOFT_MAX &&
     Date.now() - startedAt < SHORTEN_DEADLINE_MS
   ) {
     try {
@@ -634,13 +695,15 @@ async function askClaude(input: {
           { role: 'assistant', content: trimmed },
           {
             role: 'user',
-            content: `방금 쓴 풀이가 ${trimmed.length}자야. ${ANSWER_SOFT_MAX}자가 넘으면 안 되니까 ${ANSWER_SOFT_MAX - 50}자 안쪽으로 줄여서 다시 써 줘. 중간 계산은 결과만 남기고, 단계는 2단계까지만, 설명은 한 줄씩, 식 위주로. "답:"과 "스스로 확인:"은 꼭 남겨.`,
+            content: `방금 쓴 풀이가 ${bodyLength}자야. ${ANSWER_SOFT_MAX}자가 넘으면 안 되니까 ${ANSWER_SOFT_MAX - 50}자 안쪽으로 줄여서 다시 써 줘. 맨 첫 줄의 "제목:" 줄은 지우지 말고 그대로 두고, 중간 계산은 결과만 남기고, 단계는 2단계까지만, 설명은 한 줄씩, 식 위주로. "답:"과 "스스로 확인:"은 꼭 남겨.`,
           },
         ],
       })
       const shorter = again.text.trim()
       if (shorter && shorter.length <= trimmed.length) {
-        answer = shorter
+        /* 줄이다 제목 줄을 빠뜨렸으면 처음 제목을 다시 붙인다 */
+        const keptTitle = splitAiTitleLine(trimmed).title
+        answer = keptTitle && !splitAiTitleLine(shorter).title ? `제목: ${keptTitle}\n\n${shorter}` : shorter
         stopReason = again.stopReason
       }
     } catch {
@@ -727,6 +790,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         model: AI_MODEL,
         answeredAt: question.ai_answered_at,
         cached: true,
+        ...(question.room_title ? { roomTitle: question.room_title } : {}),
       })
       return
     }
@@ -759,6 +823,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           model: AI_MODEL,
           answeredAt: fresh.ai_answered_at,
           cached: true,
+          ...(fresh.room_title ? { roomTitle: fresh.room_title } : {}),
         })
         return
       }
@@ -808,13 +873,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return
     }
     const answer = result.answer
-    const saved = trimAiAnswer(answer, ANSWER_MAX)
+    /* AI 가 맨 첫 줄에 쓴 「제목: 닮음비」를 띄어내 본문만 보여 준다 (2026-12-09) */
+    const split = splitAiTitleLine(answer)
+    const saved = trimAiAnswer(split.body, ANSWER_MAX)
     if (!saved) {
       await releaseClaim(questionId)
       fail(res, 502, 'ai_empty', MESSAGES.ai_empty)
       return
     }
     const answeredAt = new Date().toISOString()
+    /* 질문방 제목은 비어 있을 때만 채운다 — 원장님이 이미 쓴 제목은 건드리지 않고,
+     * room_published(공개 여부)도 건드리지 않는다 (자동 공개 금지). */
+    const existingTitle = (claim.room_title ?? '').trim()
+    const roomTitle = split.title && !existingTitle ? split.title : ''
 
     try {
       await saveAnswer(questionId, {
@@ -822,6 +893,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ai_answered_at: answeredAt,
         ai_model: AI_MODEL,
         curriculum: course,
+        ...(roomTitle ? { room_title: roomTitle } : {}),
       })
     } catch (error) {
       console.warn('[sunogong] AI 풀이 저장 실패:', error)
@@ -830,7 +902,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     claimed = false
-    res.status(200).json({ ok: true, answer: saved, model: AI_MODEL, answeredAt, cached: false })
+    res.status(200).json({
+      ok: true,
+      answer: saved,
+      model: AI_MODEL,
+      answeredAt,
+      cached: false,
+      ...(roomTitle ? { roomTitle } : {}),
+    })
   } catch (error) {
     console.warn('[sunogong] ask-ai 실패:', error)
     if (claimed) await releaseClaim(questionId)

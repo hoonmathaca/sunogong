@@ -472,6 +472,8 @@ export interface AiAnswerResult {
   answeredAt: string | null
   /** 이미 만들어 둔 풀이를 받았는지 (API 를 새로 부르지 않음) */
   cached: boolean
+  /** AI 가 붙인 질문방 제목 (2026-12-09) — 서버가 저장하면서 돌려준다. 없으면 undefined */
+  roomTitle?: string
 }
 
 /** AI 풀이가 만들어지기를 기다리는 동안 화면에 보여 준다 */
@@ -495,7 +497,16 @@ export async function askAi(questionId: string, curriculum?: string | null): Pro
       body: JSON.stringify({ questionId, curriculum: curriculum ?? undefined }),
     })
     const payload = (await response.json().catch(() => null)) as
-      | { ok?: boolean; answer?: string; model?: string; answeredAt?: string | null; cached?: boolean; error?: string; message?: string }
+      | {
+          ok?: boolean
+          answer?: string
+          model?: string
+          answeredAt?: string | null
+          cached?: boolean
+          roomTitle?: string | null
+          error?: string
+          message?: string
+        }
       | null
     if (!response.ok || !payload?.ok || !payload.answer) {
       return fail(describeAiError(payload?.error ?? '', payload?.message, response.status))
@@ -507,6 +518,7 @@ export async function askAi(questionId: string, curriculum?: string | null): Pro
         model: payload.model ?? '',
         answeredAt: payload.answeredAt ?? null,
         cached: Boolean(payload.cached),
+        ...(payload.roomTitle ? { roomTitle: payload.roomTitle } : {}),
       },
     }
   } catch (error) {

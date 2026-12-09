@@ -90,11 +90,23 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
       .then((signed) => setUrls((prev) => ({ ...prev, ...signed })))
   }
 
-  /** 올린 자리에서 AI 풀이를 받으면 아래 카드도 바로 보여 준다 */
-  const handleAiAnswered = (questionId: string, answer: string, answeredAt: string | null) => {
+  /** 올린 자리에서 AI 풀이를 받으면 아래 카드도 바로 보여 준다 (AI 가 붙인 질문방 제목도 함께) */
+  const handleAiAnswered = (
+    questionId: string,
+    answer: string,
+    answeredAt: string | null,
+    roomTitle?: string | null,
+  ) => {
     setQuestions((prev) =>
       prev.map((item) =>
-        item.id === questionId ? { ...item, ai_answer: answer, ai_answered_at: answeredAt } : item,
+        item.id === questionId
+          ? {
+              ...item,
+              ai_answer: answer,
+              ai_answered_at: answeredAt,
+              ...(roomTitle ? { room_title: roomTitle } : {}),
+            }
+          : item,
       ),
     )
   }
@@ -344,11 +356,16 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                     <AiAnswerBlock
                       question={question}
                       course={question.curriculum ?? null}
-                      onSaved={(questionId, answer, answeredAt) =>
+                      onSaved={(questionId, answer, answeredAt, roomTitle) =>
                         setQuestions((prev) =>
                           prev.map((item) =>
                             item.id === questionId
-                              ? { ...item, ai_answer: answer, ai_answered_at: answeredAt }
+                              ? {
+                                  ...item,
+                                  ai_answer: answer,
+                                  ai_answered_at: answeredAt,
+                                  ...(roomTitle ? { room_title: roomTitle } : {}),
+                                }
                               : item,
                           ),
                         )

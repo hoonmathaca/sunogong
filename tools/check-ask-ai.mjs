@@ -32,17 +32,17 @@ const jsonResponse = (body, status = 200) => ({
   arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
 })
 
-function installFetch({ rounds }) {
+function installFetch({ rounds, question = QUESTION }) {
   let anthropicRound = 0
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url)
     calls.push({ url: u, body: init.body })
-    if (u.includes('/rest/v1/study_questions') && (init.method ?? 'GET') === 'GET') return jsonResponse([QUESTION])
+    if (u.includes('/rest/v1/study_questions') && (init.method ?? 'GET') === 'GET') return jsonResponse([question])
     if (u.includes('/rest/v1/students')) return jsonResponse([])
     if (u.includes('/rest/v1/study_questions') && init.method === 'PATCH') {
       const body = JSON.parse(init.body)
       if (body.ai_answer) saved = body
-      return jsonResponse([{ ...QUESTION, ...body }])
+      return jsonResponse([{ ...question, ...body }])
     }
     if (u.includes('/storage/v1/object/sign/')) return jsonResponse({ signedURL: '/object/sign/x?token=1' })
     if (u.includes('/storage/v1/object/sign') || u.includes('/storage/v1/object/')) return jsonResponse({})
@@ -61,10 +61,10 @@ function installFetch({ rounds }) {
   return () => anthropicRound
 }
 
-async function run(rounds, label) {
+async function run(rounds, label, questionPatch = {}) {
   saved = null
   calls.length = 0
-  const roundsSeen = installFetch({ rounds })
+  const roundsSeen = installFetch({ rounds, question: { ...QUESTION, ...questionPatch } })
   let statusCode = 0
   let payload = null
   const res = {
@@ -128,6 +128,40 @@ const expect = (name, ok, detail = '') => {
   expect('오류 코드 ai_truncated', out.payload?.ok === false && out.payload?.error === 'ai_truncated', JSON.stringify(out.payload))
   expect('잠금을 푼다(PATCH ai_started_at null)', out.calls.some((call) => call.url.includes('study_questions') && call.body && call.body.includes('"ai_started_at":null')))
   expect('학생에게 다시 시도 안내', String(out.payload?.message ?? '').includes('다시 시도'))
+}
+
+/* 3) 첫 줄 제목 — 본문에서 떼고 질문방 제목(room_title)으로 저장, 공개는 건드리지 않는다 (2026-12-09) */
+{
+  const out = await run(
+    [
+      {
+        text: '제목: 닮음비\n\n1단계: AC와 DF가 평행하니까 닮은 삼각형이야.\n답: 4 cm\n스스로 확인: 6:8 = 3:4야.',
+        stopReason: 'end_turn',
+      },
+    ],
+    '제목 추출',
+  )
+  expect('제목: 응답 성공', out.payload?.ok === true, JSON.stringify(out.payload?.error))
+  expect('제목: 돌려준 글에 제목 줄이 없다', !String(out.payload?.answer ?? '').includes('제목:'), String(out.payload?.answer ?? '').slice(0, 20))
+  expect('제목: 돌려준 글이 본문부터', String(out.payload?.answer ?? '').startsWith('1단계:'), String(out.payload?.answer ?? '').slice(0, 20))
+  expect('제목: 응답에 roomTitle', out.payload?.roomTitle === '닮음비', String(out.payload?.roomTitle))
+  expect('제목: 저장한 글에도 제목 줄이 없다', !String(out.saved?.ai_answer ?? '').includes('제목:'), String(out.saved?.ai_answer ?? '').slice(0, 20))
+  expect('제목: room_title 로 저장', out.saved?.room_title === '닮음비', String(out.saved?.room_title))
+  expect('제목: room_published 는 보내지 않는다', !Object.prototype.hasOwnProperty.call(out.saved ?? {}, 'room_published'))
+  expect('제목: 답·확인까지 남는다', String(out.saved?.ai_answer ?? '').includes('답: 4 cm') && String(out.saved?.ai_answer ?? '').includes('스스로 확인'))
+}
+
+/* 4) 이미 질문방 제목이 있는 질문 — AI 는 덮어쓰지 않는다 */
+{
+  const out = await run(
+    [{ text: '제목: 피타고라스 정리\n\n1단계: 3² + 4² = 5²\n답: 5\n스스로 확인: 9 + 16 = 25', stopReason: 'end_turn' }],
+    '기존 제목 유지',
+    { room_title: '선생님이 쓴 제목' },
+  )
+  expect('기존 제목: 응답 성공', out.payload?.ok === true, JSON.stringify(out.payload?.error))
+  expect('기존 제목: room_title 을 보내지 않는다', !Object.prototype.hasOwnProperty.call(out.saved ?? {}, 'room_title'))
+  expect('기존 제목: 응답에 roomTitle 이 없다', out.payload?.roomTitle === undefined, String(out.payload?.roomTitle))
+  expect('기존 제목: 본문은 제목 줄 없이 저장', out.saved?.ai_answer?.startsWith('1단계:'), String(out.saved?.ai_answer ?? '').slice(0, 20))
 }
 
 console.log(results.every(Boolean) ? 'ALL ASK-AI LOGIC CHECKS PASSED' : `${results.filter((ok) => !ok).length} FAILED`)

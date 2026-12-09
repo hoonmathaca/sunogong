@@ -8,6 +8,7 @@
  * 화면 없이 점검할 수 있게 따로 모아 둔다 (tools/lib-test.ts).
  */
 import { AI_DISCLAIMER, COURSES, courseScope, type CourseScope } from './curriculum'
+import { normalizeRoomTitle } from './questionRoom'
 
 /** AI 풀이 모델 (원장님 확정) */
 export const AI_MODEL = 'claude-haiku-5-5'
@@ -55,6 +56,12 @@ export function buildAiSystemPrompt(course: string, scope: CourseScope = courseS
     '· 학생에게 말하듯 친근한 반말로 쓴다. "~해 봐!", "~이야", "~하면 돼" 처럼 쓴다.',
     '· "~합니다 / ~입니다 / ~세요 / ~해요" 같은 존댓말은 절대 쓰지 않는다.',
     '· "~이다 / ~한다 / ~하자" 같은 딱딱한 문어체도 쓰지 않는다. 예) "AC를 긋고 G라고 하면 돼. EG = 2야."',
+    '',
+    '[제목 — 맨 첫 줄]',
+    '· 답변 맨 첫 줄에 「제목: 핵심 키워드」 형식으로 한 줄 쓰고, 빈 줄 하나를 둔 다음 풀이를 시작한다.',
+    '· 제목은 20자 이내로 문제의 핵심 개념만 쓴다. 예) 제목: 닮음비 / 제목: 피타고라스 정리 / 제목: 확률의 곱셈 / 제목: 작도 순서',
+    '· 제목에 따옴표·마침표·물음표 같은 문장부호는 쓰지 않는다. 인사나 문제 설명은 넣지 않는다.',
+    '· 「선생님께 물어보자」로 끝내는 문제도 제목은 맨 첫 줄에 쓴다.',
     '',
     '[쓰는 법 — 짧게, 핵심만]',
     '1. 구하는 것을 한 줄로 적는다. 인사·사족·문제 설명 반복은 쓰지 않는다.',
@@ -162,4 +169,37 @@ export function stripAiMarkdown(text: string): string {
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/__(.+?)__/g, '$1')
     .replace(/^#{1,6}\s+/gm, '')
+}
+
+/** AI 가 쓴 제목 줄 — 「제목: 닮음비」·「제목：닮음비」(전각 콜론) */
+const AI_TITLE_LINE = /^제목\s*[:：]\s*(.*)$/
+
+/**
+ * AI 답변 첫 줄의 「제목: …」을 떼어 낸다 (2026-12-09 원장님: "ai가 답변달때 제목도 간단하게 달아주면 좋겠음").
+ *
+ *  · 첫 줄(앞의 빈 줄은 건너뛴다)이 제목 줄이면, 제목을 질문방 제목 규칙(공백 정리·40자)으로 다듬어 돌려주고
+ *    본문에서는 그 줄과 뒤따르는 빈 줄을 뺀다.
+ *  · 제목 줄이 없거나 제목이 비었으면 제목 없이 본문만 돌려준다 — 지금처럼 동작한다.
+ *  · api/ask-ai.ts 가 같은 함수를 따로 갖고 있다(서버는 import 를 못 한다). 글자까지 같게 유지한다.
+ */
+export function splitAiTitleLine(answer: string | null | undefined): { title: string; body: string } {
+  const text = (answer ?? '').replace(/\r\n/g, '\n').replace(/^\uFEFF/, '')
+  const lines = text.split('\n')
+  let first = 0
+  while (first < lines.length && (lines[first] ?? '').trim() === '') first += 1
+  const match = AI_TITLE_LINE.exec(stripAiMarkdown(lines[first] ?? '').trim())
+  if (!match) return { title: '', body: text.trim() }
+
+  const title = cleanAiTitle(match[1])
+  const body = lines.slice(first + 1).join('\n').replace(/^\s+/, '')
+  return { title, body }
+}
+
+/** 제목 다듬기 — 질문방 제목과 같은 규칙 + AI 가 붙인 따옴표·끝 문장부호만 뗀다 */
+function cleanAiTitle(value: string | null | undefined): string {
+  const text = normalizeRoomTitle(value)
+    .replace(/^["'“”‘’`「『]+/, '')
+    .replace(/["'“”‘’`」』]+$/, '')
+    .replace(/[.?!,]+$/, '')
+  return text.trim()
 }

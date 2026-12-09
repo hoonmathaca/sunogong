@@ -400,6 +400,7 @@ import {
   buildAiSystemPrompt,
   buildAiUserText,
   kstTodayStartIso,
+  splitAiTitleLine,
   stripAiMarkdown,
   superscriptExponents,
   toSuperscript,
@@ -1542,6 +1543,9 @@ eq('질문방 AI: 상세 머리말', roomDetailSubtitle(aiOnlyQuestion), 'AI 풀
 eq('질문방 AI: 확인된 글 머리말도 AI 풀이', roomDetailSubtitle(adoptedQuestion), 'AI 풀이 · 12월 7일')
 eq('질문방 AI: 관리자 배지(AI 만 공개)', roomBadgeText(aiOnlyQuestion), '공개중 · 2-2 도형 16번')
 eq('질문방 AI: 관리자 배지(AI 만 있고 가림)', roomBadgeText({ ...aiOnlyQuestion, room_published: false }), '공개 안 함')
+/* 2026-12-09 — AI 가 제목을 붙여도 공개 전이면 공개된 것처럼 보이지 않는다 */
+eq('질문방: AI 제목만 생기고 공개 전이면 가림으로 보인다', roomBadgeText({ ...aiOnlyQuestion, room_title: '닮음비', room_published: false }), '공개 안 함')
+eq('질문방: AI 제목이 있어도 공개 전에는 목록에 안 올라간다', isRoomPublished({ ...aiOnlyQuestion, room_title: '닮음비', room_published: false }), false)
 eq('질문방 AI: 답변 시각은 AI 시각으로', roomAnsweredAtText(aiOnlyQuestion), '12월 7일 (월) 21:20')
 
 eq('질문: 사진 경로', questionImagePath('abc-123', 1700000000000, 'tok123'), 'abc-123/1700000000000-tok123.jpg')
@@ -2643,6 +2647,14 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 소수점 문맥은 decimal', prompt.includes('「소수 첫째 자리」처럼 소수점 아래 수를 다루는 문맥이면 0.xy 같은 소수(decimal — 예: 0.5, 2.7)로 판단해'), true)
   eq('AI 프롬프트: 문맥이 갈리지 않을 때 기준', prompt.includes('없으면 prime number로 정해 풀어라'), true)
   eq('AI 프롬프트: 소수를 무조건 prime으로 단정하지 않는다', prompt.includes('무조건 prime'), false)
+  /* 2026-12-09 원장님 지시 — 답변 맨 첫 줄에 질문방 키워드 제목 */
+  eq('AI 프롬프트: 제목 절이 있다', prompt.includes('[제목 — 맨 첫 줄]'), true)
+  eq('AI 프롬프트: 제목 형식 안내', prompt.includes('「제목: 핵심 키워드」 형식으로 한 줄'), true)
+  eq('AI 프롬프트: 제목 예시', prompt.includes('제목: 닮음비 / 제목: 피타고라스 정리 / 제목: 확률의 곱셈 / 제목: 작도 순서'), true)
+  eq('AI 프롬프트: 제목은 20자 이내', prompt.includes('20자 이내로 문제의 핵심 개념만'), true)
+  eq('AI 프롬프트: 제목에 문장부호 금지', prompt.includes('제목에 따옴표·마침표·물음표 같은 문장부호는 쓰지 않는다'), true)
+  eq('AI 프롬프트: 제목 뒤 빈 줄 하나', prompt.includes('빈 줄 하나를 둔 다음 풀이를 시작한다'), true)
+  eq('AI 프롬프트: 막는 문제도 제목을 쓴다', prompt.includes('「선생님께 물어보자」로 끝내는 문제도 제목은 맨 첫 줄에 쓴다'), true)
   eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
 }
 eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
@@ -2675,6 +2687,25 @@ eq('AI 풀이: ^ 뒤에 숫자가 없으면 그대로', trimAiAnswer('화살표 
 eq('AI 풀이: ^ 를 여럿 바꿈', trimAiAnswer('x^2 + y^3 = z^10'), 'x² + y³ = z¹⁰')
 eq('AI 풀이: 위첨자 함수', superscriptExponents('a^2b^3'), 'a²b³')
 eq('AI 풀이: 위첨자 숫자', toSuperscript('2049'), '²⁰⁴⁹')
+
+/* 🤖 AI 답변의 「제목: …」 떼어 내기 (2026-12-09 원장님: "ai가 답변달때 제목도 간단하게") */
+eq('AI 제목: 첫 줄에서 떼고 본문만', splitAiTitleLine('제목: 닮음비\n\n1단계: AC와 DF가 평행해.'), { title: '닮음비', body: '1단계: AC와 DF가 평행해.' })
+eq('AI 제목: 줄이 없으면 그대로', splitAiTitleLine('1단계: 닮음비로 풀면 돼.\n답: 4'), { title: '', body: '1단계: 닮음비로 풀면 돼.\n답: 4' })
+eq('AI 제목: 제목만 있으면 본문은 빈 글', splitAiTitleLine('제목: 닮음비'), { title: '닮음비', body: '' })
+eq('AI 제목: 빈 제목은 제목 없이(줄만 지움)', splitAiTitleLine('제목:\n\n1단계: 풀이'), { title: '', body: '1단계: 풀이' })
+eq('AI 제목: 빈 제목(공백만)', splitAiTitleLine('제목:    \n1단계: 풀이'), { title: '', body: '1단계: 풀이' })
+eq('AI 제목: 40자로 자름', splitAiTitleLine(`제목: ${'가'.repeat(50)}\n\n본문`).title.length, 40)
+eq('AI 제목: 자르는 규칙은 질문방 제목과 같다', splitAiTitleLine(`제목: ${'가'.repeat(50)}\n\n본문`).title, normalizeRoomTitle('가'.repeat(50)))
+eq('AI 제목: 전각 콜론(：)', splitAiTitleLine('제목：피타고라스 정리\n\n본문').title, '피타고라스 정리')
+eq('AI 제목: 콜론 앞 공백', splitAiTitleLine('제목 : 확률의 곱셈\n\n본문').title, '확률의 곱셈')
+eq('AI 제목: 별표 굵게로 감싸도', splitAiTitleLine('**제목: 작도 순서**\n\n본문').title, '작도 순서')
+eq('AI 제목: 따옴표는 뗀다', splitAiTitleLine('제목: "닮음비"\n\n본문').title, '닮음비')
+eq('AI 제목: 끝 마침표는 뗀다', splitAiTitleLine('제목: 닮음비.\n\n본문').title, '닮음비')
+eq('AI 제목: 빈 줄을 건너뛰고 첫 줄로', splitAiTitleLine('\n\n제목: 닮음비\n\n본문'), { title: '닮음비', body: '본문' })
+eq('AI 제목: 윈도 줄바꿈(CRLF)', splitAiTitleLine('제목: 닮음비\r\n\r\n본문'), { title: '닮음비', body: '본문' })
+eq('AI 제목: 첫 줄이 아니면 떼지 않는다', splitAiTitleLine('1단계: 제목: 닮음비처럼 쓰면 안 돼'), { title: '', body: '1단계: 제목: 닮음비처럼 쓰면 안 돼' })
+eq('AI 제목: 본문 여러 줄은 그대로', splitAiTitleLine('제목: 경우의 수\n\n1단계: 6×5\n2단계: 30\n답: 30').body, '1단계: 6×5\n2단계: 30\n답: 30')
+eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: '', body: '' })
 
 /* 서버 함수(api/ask-ai.ts)는 다른 모듈을 import 하지 못해 과정 목록을 따로 갖고 있다 —
  * 앱 쪽 과정 목록과 어긋나면 AI 가 다른 과정으로 풀게 되므로 여기서 대조한다. */
@@ -2725,6 +2756,15 @@ eq('AI 풀이: 위첨자 숫자', toSuperscript('2049'), '²⁰⁴⁹')
   eq('AI: 서버도 소수 뜻 확인으로 미루지 않기', serverSource.includes('「소수의 뜻 확인이 필요해」처럼 풀이를 미루거나 답을 비우지 말고'), true)
   eq('AI: 서버도 경우의 수·확률은 prime number', serverSource.includes('「소수」는 prime number(1보다 크고 약수가 1과 자기 자신뿐인 수: 2, 3, 5, 7, 11, …)로 판단하고 바로 풀어라'), true)
   eq('AI: 서버도 소수점 문맥은 decimal', serverSource.includes('0.xy 같은 소수(decimal — 예: 0.5, 2.7)로 판단해'), true)
+  /* 2026-12-09 원장님 지시 — 서버도 첫 줄 제목을 떼어 질문방 제목으로 저장 */
+  eq('AI: 서버도 제목 절이 있다', serverSource.includes('[제목 — 맨 첫 줄]'), true)
+  eq('AI: 서버가 제목 줄을 떼어 낸다', serverSource.includes('function splitAiTitleLine('), true)
+  eq('AI: 서버 제목 40자 규칙', serverSource.includes('const ROOM_TITLE_MAX = 40'), true)
+  eq('AI: 서버가 제목을 room_title 로 저장', serverSource.includes('room_title: roomTitle'), true)
+  eq('AI: 서버는 이미 있는 제목을 덮어쓰지 않는다', serverSource.includes('claim.room_title') && serverSource.includes('split.title && !existingTitle'), true)
+  eq('AI: 서버는 room_published 를 건드리지 않는다', /room_published\s*:/.test(serverSource), false)
+  eq('AI: 서버 응답에 roomTitle 이 있다', serverSource.includes('...(roomTitle ? { roomTitle } : {})'), true)
+  eq('AI: 제목 줄을 줄일 때도 남긴다', serverSource.includes('맨 첫 줄의 "제목:" 줄은 지우지 말고'), true)
   eq('AI: 서버 풀이도 ^ 를 위첨자로 바꾼다', serverSource.includes('function superscriptExponents(') && serverSource.includes("'⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'"), true)
   eq('AI: 서버 다듬기가 위첨자 변환을 거친다', /superscriptExponents\(\s*\n?\s*\(answer/.test(serverSource), true)
   /* 두 프롬프트는 글자까지 같아야 한다 — 서버는 앱 모듈을 import 하지 못해 따로 적는다 */

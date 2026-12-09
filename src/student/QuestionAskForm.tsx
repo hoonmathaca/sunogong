@@ -18,8 +18,8 @@ interface QuestionAskFormProps {
   grade?: string | null
   /** 질문이 올라갔을 때 */
   onSubmitted?: (question: StudyQuestion) => void
-  /** 올린 자리에서 AI 풀이를 받았을 때 — 아래 질문 카드도 같이 갱신한다 */
-  onAiAnswered?: (questionId: string, answer: string, answeredAt: string | null) => void
+  /** 올린 자리에서 AI 풀이를 받았을 때 — 아래 질문 카드도 같이 갱신한다 (roomTitle 은 AI 가 붙인 질문방 제목) */
+  onAiAnswered?: (questionId: string, answer: string, answeredAt: string | null, roomTitle?: string | null) => void
   /** 올린 자리에서 이해 여부를 골랐을 때 — 아래 질문 카드 배지도 같이 바꾼다 (2026-12-08) */
   onFeedbackChanged?: (questionId: string, feedback: 'understood' | 'still_confused', at: string | null) => void
   /** 올리는 중인지 (타이머 화면에서 창을 닫지 않게) */
@@ -273,11 +273,18 @@ export function QuestionAskForm({
             course={posted.curriculum ?? course}
             compact
             onBusyChange={setAiBusy}
-            onSaved={(questionId, answer, answeredAt) => {
+            onSaved={(questionId, answer, answeredAt, roomTitle) => {
               setPosted((prev) =>
-                prev && prev.id === questionId ? { ...prev, ai_answer: answer, ai_answered_at: answeredAt } : prev,
+                prev && prev.id === questionId
+                  ? {
+                      ...prev,
+                      ai_answer: answer,
+                      ai_answered_at: answeredAt,
+                      ...(roomTitle ? { room_title: roomTitle } : {}),
+                    }
+                  : prev,
               )
-              onAiAnswered?.(questionId, answer, answeredAt)
+              onAiAnswered?.(questionId, answer, answeredAt, roomTitle)
             }}
             onFeedbackChange={(questionId, feedback, at) => {
               setPosted((prev) =>

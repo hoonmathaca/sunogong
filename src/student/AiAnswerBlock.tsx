@@ -20,8 +20,8 @@ interface AiAnswerBlockProps {
   question: StudyQuestion
   /** 질문에 저장된 과정이 없을 때 함께 보낼 과정 (학생이 고른 것) */
   course?: string | null
-  /** AI 풀이를 받으면 목록의 그 질문을 갱신한다 */
-  onSaved?: (questionId: string, answer: string, answeredAt: string | null) => void
+  /** AI 풀이를 받으면 목록의 그 질문을 갱신한다 (AI 가 붙인 질문방 제목도 함께 온다) */
+  onSaved?: (questionId: string, answer: string, answeredAt: string | null, roomTitle?: string | null) => void
   /** 풀이를 만드는 동안 부모가 다른 창을 닫지 않게 알려 준다 */
   onBusyChange?: (busy: boolean) => void
   /** 학생이 이해 여부를 고르면 목록의 그 질문을 갱신한다 (2026-12-08) */
@@ -107,7 +107,7 @@ export function AiAnswerBlock({
     }
     setAnswer(res.data.answer)
     setAnsweredAt(res.data.answeredAt)
-    onSaved?.(question.id, res.data.answer, res.data.answeredAt)
+    onSaved?.(question.id, res.data.answer, res.data.answeredAt, res.data.roomTitle ?? null)
   }
 
   /* 선생님이 「AI 답변으로 완료」한 질문 — 선생님 답변 칸에 같은 글이 이미 보이므로 두 번 보여 주지 않는다 */
