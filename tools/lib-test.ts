@@ -381,17 +381,54 @@ import { isHeicFile, isHeicName } from '../src/lib/heic'
 import {
   COURSES,
   COURSE_GROUPS,
+  COURSE_AUTO_PICK,
+  COURSE_NONE_CHIP,
   DEFAULT_COURSE,
+  LAST_COURSE_PREFIX,
+  NO_COURSE_LABEL,
   courseForSave,
   courseGroupLabel,
   courseGroupOf,
+  courseLabel,
   courseScope,
   defaultCourseFor,
   gradeOfCourse,
+  hasCourse,
+  initialCourse,
   isCourse,
+  lastCourseKey,
   normalizeCourse,
+  parseLastCourse,
   semesterOfMonth,
 } from '../src/lib/curriculum'
+import {
+  canSendNotice,
+  countUnseenNotices,
+  mergeSeenIds,
+  newestUnseen,
+  normalizeNoticeBody,
+  normalizeNoticeTitle,
+  noticeDateText,
+  noticeDayText,
+  noticeFormError,
+  noticeMoreText,
+  noticePushBody,
+  noticePushSummary,
+  noticePushTag,
+  noticeSeenKey,
+  noticeUnreadText,
+  parseSeenIds,
+  sortNotices,
+  unseenNotices,
+  NOTICE_BODY_MAX,
+  NOTICE_LIST_LIMIT,
+  NOTICE_PUSH_TAG_PREFIX,
+  NOTICE_PUSH_TITLE,
+  NOTICE_PUSH_URL,
+  NOTICE_SEEN_PREFIX,
+  NOTICE_TITLE_MAX,
+  type Notice,
+} from '../src/lib/noticeBoard'
 import {
   AI_ANSWER_MAX,
   AI_DAILY_LIMIT,
@@ -1680,7 +1717,7 @@ eq(
 eq('알림: 제목·본문 상수', [PUSH_TITLE, PUSH_TEST_BODY.length > 0], ['선오공 새 질문', true])
 
 /* 관리자 모바일 좌우 스와이프 탭 이동 */
-eq('스와이프: 탭 순서 — 실시간 먼저(2026-11-28)', ADMIN_TAB_ORDER.join(','), 'kintoun,dashboard,homework,questions,ranking')
+eq('스와이프: 탭 순서 — 실시간 먼저(2026-11-28 · 공지 탭 2026-12-09)', ADMIN_TAB_ORDER.join(','), 'kintoun,dashboard,homework,questions,notices,ranking')
 eq('스와이프: 기준값', [SWIPE_MIN_DISTANCE, SWIPE_SLOPE_RATIO, SWIPE_SCROLL_SLACK], [60, 1.5, 4])
 eq('스와이프: 손가락 하나만', [isSingleTouch(1), isSingleTouch(0), isSingleTouch(2)], [true, false, false])
 eq('스와이프: 이동 거리', gestureFrom({ x: 200, y: 100 }, { x: 120, y: 108 }), { dx: -80, dy: 8 })
@@ -1698,12 +1735,12 @@ eq('스와이프 방향: 기준값을 바꿀 수 있음', [swipeDirection({ dx: 
 
 eq('스와이프 탭 위치: 첫 탭에서 이전은 없음', tabAfterSwipe(0, 'prev'), null)
 eq('스와이프 탭 위치: 다음', [tabAfterSwipe(0, 'next'), tabAfterSwipe(3, 'next'), tabAfterSwipe(4, 'prev')], [1, 4, 3])
-eq('스와이프 탭 위치: 끝 탭에서 다음은 없음', tabAfterSwipe(4, 'next'), null)
+eq('스와이프 탭 위치: 끝 탭(랭킹, 6번째)에서 다음은 없음', tabAfterSwipe(5, 'next'), null)
 eq('스와이프 탭 위치: 탭 개수를 넘는 위치는 없음', [tabAfterSwipe(9, 'next'), tabAfterSwipe(-1, 'next'), tabAfterSwipe(2, 'next', 2)], [null, null, null])
 
 eq('스와이프 결과: 왼쪽으로 밀면 다음 탭', resolveTabSwipe({ dx: -100, dy: 5, index: 1 }), 2)
 eq('스와이프 결과: 오른쪽으로 밀면 이전 탭', resolveTabSwipe({ dx: 100, dy: 5, index: 1 }), 0)
-eq('스와이프 결과: 끝 탭에서는 그대로', [resolveTabSwipe({ dx: -100, dy: 0, index: 4 }), resolveTabSwipe({ dx: 100, dy: 0, index: 0 })], [null, null])
+eq('스와이프 결과: 끝 탭에서는 그대로', [resolveTabSwipe({ dx: -100, dy: 0, index: 5 }), resolveTabSwipe({ dx: 100, dy: 0, index: 0 })], [null, null])
 eq('스와이프 결과: 막힌 곳에서 시작하면 그대로', resolveTabSwipe({ dx: -300, dy: 0, index: 2, blocked: true }), null)
 eq('스와이프 결과: 이동이 모자라면 그대로', resolveTabSwipe({ dx: -20, dy: 0, index: 2 }), null)
 eq('스와이프 결과: 탭 개수를 줄여 쓸 수 있음', resolveTabSwipe({ dx: -100, dy: 0, index: 1, count: 2 }), null)
@@ -1759,7 +1796,7 @@ eq('스와이프 예외: 손가락 위치를 못 읽으면 통과', [swipeBlockR
 const swipeOnTable = swipeBlockReason(tableCell, wrapper)
 eq('스와이프 흐름: 표 안에서 밀면 탭 그대로', resolveTabSwipe({ dx: -140, dy: 6, index: 3, blocked: swipeOnTable !== null }), null)
 eq('스와이프 흐름: 빈 곳에서 왼쪽으로 밀면 다음 탭', resolveTabSwipe({ dx: -140, dy: 6, index: 3, blocked: swipeBlockReason(background, wrapper) !== null }), 4)
-eq('스와이프 흐름: 랭킹에서 더 밀어도 그대로', resolveTabSwipe({ dx: -140, dy: 6, index: 4, blocked: false }), null)
+eq('스와이프 흐름: 랭킹에서 더 밀어도 그대로', resolveTabSwipe({ dx: -140, dy: 6, index: 5, blocked: false }), null)
 eq('스와이프 흐름: 질문함에서 오른쪽으로 밀면 숙제관리로', resolveTabSwipe({ dx: 140, dy: -6, index: 3, blocked: false }), 2)
 eq('스와이프 흐름: 실시간에서 왼쪽으로 밀면 숙제관리', resolveTabSwipe({ dx: -140, dy: 6, index: 1, blocked: false }), 2)
 eq('스와이프 예외 목록에 입력·모달·표시 항목이 모두 있음', ['input', 'textarea', 'select', '[role="dialog"]', '[data-swipe-ignore]'].every((part) => SWIPE_BLOCKING_SELECTOR.split(',').includes(part)), true)
@@ -2821,6 +2858,155 @@ eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: ''
   eq('AI 완료: 선생님 답변 글만 있음', canCompleteWithAi({ ...base, ai_answer: '1단계', answer: '직접 쓴 답' }), false)
   eq('답변 길이 한도는 AI 풀이(8,000자)와 같다', QUESTION_ANSWER_MAX, AI_ANSWER_MAX)
   eq('답변 길이 한도 8,000', QUESTION_ANSWER_MAX, 8000)
+}
+
+/* 📢 공지 — 글자 수·저장·팝업·푸시 (2026-12-09) */
+{
+  eq('공지: 제목 다듬기', normalizeNoticeTitle('  12월 20일\n 휴무  '), '12월 20일 휴무')
+  eq('공지: 본문은 줄바꿈을 살린다', normalizeNoticeBody(' 첫줄\r\n둘째\r셋째 '), '첫줄\n둘째\n셋째')
+  eq('공지: 글자 수 한도(제목 80 · 본문 2,000 · 목록 20)', [NOTICE_TITLE_MAX, NOTICE_BODY_MAX, NOTICE_LIST_LIMIT], [80, 2000, 20])
+  eq('공지: 제목이 비면 막는다', noticeFormError('   ', '내용'), '공지 제목을 적어 주세요.')
+  eq('공지: 제목 81자', noticeFormError('가'.repeat(81), '내용'), '공지 제목은 80자까지 쓸 수 있어요.')
+  eq('공지: 본문이 비면 막는다', noticeFormError('제목', '\n  '), '공지 내용을 적어 주세요.')
+  eq('공지: 본문 2,001자', noticeFormError('제목', '가'.repeat(2001)), '공지 내용은 2000자까지 쓸 수 있어요.')
+  eq('공지: 80자·2,000자면 보낼 수 있다', [noticeFormError('가'.repeat(80), '나'.repeat(2000)), canSendNotice('제목', '내용')], [null, true])
+
+  eq('공지: 기기별 열쇠', noticeSeenKey('s1'), `${NOTICE_SEEN_PREFIX}s1`)
+  eq('공지: 저장된 본 공지 읽기', parseSeenIds('["a","b",""]'), ['a', 'b'])
+  eq('공지: 깨진 저장값', [parseSeenIds('nope'), parseSeenIds(null), parseSeenIds('{"a":1}')], [[], [], []])
+  eq('공지: 본 공지 더하기(중복 제거)', mergeSeenIds(['a', 'b'], ['b', 'c']), ['a', 'b', 'c'])
+  eq('공지: 본 공지는 100개까지만 남긴다', mergeSeenIds([], Array.from({ length: 120 }, (_, index) => `n${index}`)).length, 100)
+
+  const noticeOf = (id: string, createdAt: string, active = true): Notice => ({
+    id,
+    title: id,
+    body: 'b',
+    active,
+    created_at: createdAt,
+  })
+  const list = [
+    noticeOf('a', '2026-12-09T10:00:00Z'),
+    noticeOf('b', '2026-12-09T11:00:00Z'),
+    noticeOf('c', '2026-12-09T12:00:00Z', false),
+  ]
+  eq('공지: 최신순으로 정리', sortNotices(list).map((notice) => notice.id), ['c', 'b', 'a'])
+  eq('공지: 안 본 공지 — 숨긴 것 제외·최신순', unseenNotices(list, ['b']).map((notice) => notice.id), ['a'])
+  eq('공지: 팝업은 가장 최근 안 본 공지', [newestUnseen(list, [])?.id, newestUnseen(list, ['a', 'b', 'c'])], ['b', null])
+  eq('공지: 안 본 공지 수', [countUnseenNotices(list, []), countUnseenNotices(list, ['a', 'b'])], [2, 0])
+  eq('공지: 더 있음 안내', [noticeMoreText(1), noticeMoreText(2), noticeMoreText(3)], ['', '안 본 공지가 하나 더 있어요', '안 본 공지가 2개 더 있어요'])
+  eq('공지: 배지 글자', [noticeUnreadText(3), noticeUnreadText(0), noticeUnreadText(120)], ['3', '0', '99+'])
+  eq('공지: 날짜(한국 시간)', [noticeDateText('2026-12-09T11:04:00Z'), noticeDayText('2026-12-09T11:04:00Z')], ['12월 9일 (수) 20:04', '12월 9일'])
+
+  eq('공지: 푸시 제목·누를 화면', [NOTICE_PUSH_TITLE, NOTICE_PUSH_URL], ['선오공 공지', '/'])
+  eq('공지: 푸시 태그', noticePushTag(' abc '), `${NOTICE_PUSH_TAG_PREFIX}abc`)
+  eq('공지: 푸시 본문은 공지 제목', noticePushBody('  12월 20일 휴무  '), '12월 20일 휴무')
+  eq('공지: 긴 제목은 푸시 본문에서 줄인다', noticePushBody('가'.repeat(100)).length, 80)
+  eq(
+    '공지: 발송 요약 — 알림 켠 기기 없음',
+    noticePushSummary({ sent: 0, devices: 0 }),
+    '공지를 올렸어요. 알림을 켠 학생 기기는 아직 없어서, 앱에 들어오면 팝업·공지함에서 바로 보여요.',
+  )
+  eq(
+    '공지: 발송 요약 — 보냄·만료 정리',
+    noticePushSummary({ sent: 2, devices: 2, removed: 1 }),
+    '공지를 올리고 알림을 2대에 보냈어요. (만료된 기기 1대는 정리했어요)',
+  )
+  eq('공지: 발송 요약 — 보내지 못함', noticePushSummary({ sent: 0, devices: 1 }), '공지를 올렸어요. 이번에는 알림을 보내지 못했지만, 앱에 들어오면 팝업·공지함에서 보여요.')
+
+  const pushSource = readFileSync('src/lib/push.ts', 'utf8')
+  eq('알림: 구독 저장에 audience 를 함께', pushSource.includes('{ ...row, audience, updated_at'), true)
+  eq('알림: 기기 수를 종류별로 센다', pushSource.includes("eq('audience', audience)"), true)
+  const notifyQuestion = readFileSync('api/notify-question.ts', 'utf8')
+  eq('새 질문 알림은 관리자 기기만', notifyQuestion.includes('push_subscriptions?audience=eq.admin'), true)
+  const notifyNotice = readFileSync('api/notify-notice.ts', 'utf8')
+  eq('공지 알림은 학생 기기만', notifyNotice.includes('push_subscriptions?audience=eq.student'), true)
+  eq(
+    '공지 알림은 관리자 확인을 거친다',
+    notifyNotice.includes("const ADMIN_HEADER = 'x-sunogong-admin'") &&
+      /headerValue\(req, ADMIN_HEADER\) !== adminPassword\(\)/.test(notifyNotice) &&
+      notifyNotice.includes('status(401)'),
+    true,
+  )
+  eq(
+    '공지 알림 — 제목·학생 앱·태그',
+    notifyNotice.includes("const NOTICE_PUSH_TITLE = '선오공 공지'") &&
+      notifyNotice.includes("const NOTICE_PUSH_URL = '/'") &&
+      notifyNotice.includes('sunogong-notice-'),
+    true,
+  )
+  eq('공지 알림 — 만료 구독 정리(404/410)', notifyNotice.includes('statusCode === 404 || statusCode === 410'), true)
+  const swSource = readFileSync('public/sw.js', 'utf8')
+  eq(
+    '알림 클릭 — 서버가 준 url, 없으면 관리자 질문함',
+    swSource.includes('payload.url') && swSource.includes("'/admin?tab=questions'"),
+    true,
+  )
+  const noticeMigration = readFileSync('supabase/migrate-2026-12-09-notices.sql', 'utf8')
+  eq(
+    '공지 마이그레이션 — 표·audience·RLS·check',
+    ['create table if not exists public.notices', 'add column if not exists audience', "check (audience in ('admin', 'student'))", 'notices_anon_all'].every(
+      (piece) => noticeMigration.includes(piece),
+    ),
+    true,
+  )
+}
+
+/* 🏷️ 과정 미선택 표시 (2026-12-09) */
+{
+  eq('과정 표시: 고른 과정은 그대로', courseLabel(' 중2-2 '), '중2-2')
+  eq('과정 표시: 고르지 않으면 안내 문구', [courseLabel(''), courseLabel(null), NO_COURSE_LABEL], [NO_COURSE_LABEL, NO_COURSE_LABEL, '선택한 과정이 없습니다'])
+  eq('과정 표시: 고른 과정 여부', [hasCourse('중1-2'), hasCourse('  '), hasCourse(null)], [true, false, false])
+  eq('과정 표시: 자동 선택·선택 안 함 문구', [COURSE_AUTO_PICK, COURSE_NONE_CHIP], ['학년에 맞는 과정 자동 선택', '선택 안 함'])
+  eq('과정: 고르지 않은 질문의 카드 문구', courseLabel(courseForSave('')), NO_COURSE_LABEL)
+  eq('과정: 초1 12월 기본은 초1-2 (초1-1 로 잡히지 않음)', defaultCourseFor('초1', 12), '초1-2')
+
+  /* 마지막에 고른 과정 이어받기 (2026-12-09 원장님 수정) */
+  eq('이어받기: 기기 열쇠', lastCourseKey('s1'), `${LAST_COURSE_PREFIX}s1`)
+  eq('이어받기: 저장값은 올바른 과정만', [parseLastCourse(' 중2-2 '), parseLastCourse('중4-1'), parseLastCourse('')], ['중2-2', '', ''])
+  eq(
+    '이어받기: 기기 저장값이 먼저',
+    initialCourse('중3-1', '중2-2'),
+    '중3-1',
+  )
+  eq('이어받기: 저장값이 없으면 최근 질문의 과정', initialCourse('', '중2-2'), '중2-2')
+  eq('이어받기: 저장값이 잘못됐으면 최근 질문의 과정', initialCourse('수학상', '초5-1'), '초5-1')
+  eq('이어받기: 둘 다 없으면 고르지 않음', [initialCourse('', ''), initialCourse(null, null), initialCourse('중4-1', '수학상')], ['', '', ''])
+
+  const askSource = readFileSync('src/student/QuestionAskForm.tsx', 'utf8')
+  eq('이어받기: 질문 폼은 학년 과정을 강제로 고르지 않는다', askSource.includes("const [course, setCourse] = useState('')"), true)
+  eq('이어받기: 기기 저장값을 먼저 읽는다', askSource.includes('readLastCourse(studentId)'), true)
+  eq('이어받기: 없으면 최근 질문의 과정을 읽는다', askSource.includes('questionsApi.latestQuestionCourse(studentId)'), true)
+  eq('이어받기: 늦게 온 값이 고른 과정을 덮지 않는다', askSource.includes('if (!alive || courseDecided.current) return'), true)
+  eq('이어받기: 고르면 기기에 남긴다', askSource.includes('rememberCourse(studentId, next)'), true)
+  eq('이어받기: 올리면 그 과정을 이어 둔다', askSource.includes('rememberCourse(studentId, course)'), true)
+  eq('이어받기: 저장할 때 courseForSave 로 보낸다', askSource.includes('curriculum: courseForSave(course)'), true)
+  eq('이어받기: 학년 과정 자동 선택 버튼을 넘긴다', askSource.includes('autoCourse={autoCourse}'), true)
+  const questionsSource = readFileSync('src/lib/questions.ts', 'utf8')
+  eq('이어받기: 빈 과정은 null 로 저장', questionsSource.includes('curriculum: courseForSave(input.curriculum)'), true)
+  eq(
+    '이어받기: 최근 질문의 과정을 읽는다',
+    questionsSource.includes('export const latestQuestionCourse') &&
+      questionsSource.includes(".not('curriculum', 'is', null)") &&
+      questionsSource.includes(".order('created_at', { ascending: false })") &&
+      questionsSource.includes('.limit(1)'),
+    true,
+  )
+  const pickerSource = readFileSync('src/student/CoursePicker.tsx', 'utf8')
+  eq(
+    '이어받기: 과정 고르기에 안내·선택 안 함',
+    pickerSource.includes('COURSE_PICK_HINT') && pickerSource.includes('COURSE_NONE_CHIP') && pickerSource.includes('data-course-auto'),
+    true,
+  )
+  const askServer = readFileSync('api/ask-ai.ts', 'utf8')
+  eq('미선택: AI 서버는 학생 학년 기본 과정으로 나간다', /: defaultCourseFor\(\s*await readStudentGrade/.test(askServer), true)
+  const boardSource = readFileSync('src/student/QuestionBoardScreen.tsx', 'utf8')
+  const roomSource = readFileSync('src/student/QuestionRoomScreen.tsx', 'utf8')
+  const adminSource = readFileSync('src/admin/QuestionsPanel.tsx', 'utf8')
+  eq(
+    '미선택: 학생 카드·질문방·관리자 카드가 같은 문구를 쓴다',
+    [boardSource, roomSource, adminSource].every((source) => source.includes('courseLabel(')),
+    true,
+  )
 }
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */

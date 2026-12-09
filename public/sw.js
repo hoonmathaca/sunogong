@@ -1,12 +1,14 @@
 /* =====================================================================
- *  선오공 서비스 워커 — 새 질문 웹 푸시 알림만 담당합니다.
+ *  선오공 서비스 워커 — 웹 푸시 알림만 담당합니다.
  *  (캐시·오프라인 저장은 하지 않습니다. fetch 를 가로채지 않아요.)
  *
- *  · push 이벤트   : 알림 창을 띄운다 (제목 '선오공 새 질문')
- *  · notificationclick : 선오공 관리자 화면(/admin?tab=questions)을 연다
+ *  · push 이벤트   : 알림 창을 띄운다 — 제목·본문·누를 곳은 서버가 정한다
+ *      - 새 질문 (api/notify-question.ts) : 「선오공 새 질문」 → /admin?tab=questions
+ *      - 공지    (api/notify-notice.ts)   : 「선오공 공지」     → / (학생 앱)
+ *  · notificationclick : payload 의 url 이 있으면 그 주소로, 없으면 관리자 질문함으로
  *
- *  알림 내용은 서버(api/notify-question.ts)가 보내는 JSON 입니다.
- *    { title, body, url, tag }
+ *  알림 내용은 서버가 보내는 JSON 입니다.
+ *    { title, body, url, tag }   · 공지 tag 는 sunogong-notice-<id> 로 묶는다
  * ===================================================================== */
 
 self.addEventListener('install', (event) => {

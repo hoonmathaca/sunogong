@@ -35,7 +35,7 @@ const jsonResponse = (body, status = 200) => ({
   arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
 })
 
-function installFetch({ rounds, question = QUESTION, rejectSave = false, answerDuring = false }) {
+function installFetch({ rounds, question = QUESTION, rejectSave = false, answerDuring = false, grade = '' }) {
   let anthropicRound = 0
   let reads = 0
   globalThis.fetch = async (url, init = {}) => {
@@ -49,7 +49,7 @@ function installFetch({ rounds, question = QUESTION, rejectSave = false, answerD
       }
       return jsonResponse([question])
     }
-    if (u.includes('/rest/v1/students')) return jsonResponse([])
+    if (u.includes('/rest/v1/students')) return jsonResponse(grade ? [{ grade }] : [])
     if (u.includes('/rest/v1/study_questions') && init.method === 'PATCH') {
       const body = JSON.parse(init.body)
       if (body.ai_answer) {
@@ -287,6 +287,30 @@ const expect = (name, ok, detail = '') => {
     ),
   )
   expect('저장 거절: 학생에게 선생님 답변 안내', String(out.payload?.message ?? '').includes('선생님이 이미 답변'), String(out.payload?.message))
+}
+
+/* 10) 과정을 고르지 않은 질문 — 학생 학년·학기 기본 과정으로 잠그고 저장한다 (2026-12-09) */
+{
+  const month = Number(new Date(Date.now() + 9 * 3600_000).toISOString().slice(5, 7))
+  const semester = month >= 3 && month <= 8 ? 1 : 2
+  const expected = `초1-${semester}`
+  const out = await run(
+    [{ text: '1단계: 4 + 3 = 7\n답: 7\n스스로 확인: 7 - 3 = 4', stopReason: 'end_turn' }],
+    '과정 미선택',
+    { curriculum: null },
+    { grade: '초1' },
+  )
+  const claimCall = out.calls.find(
+    (call) => call.url.includes('study_questions') && call.body && call.body.includes('ai_started_at') && !call.body.includes('ai_answer'),
+  )
+  expect('미선택: 학생 학년을 읽는다', out.calls.some((call) => call.url.includes('/rest/v1/students')), '')
+  expect(
+    `미선택: 학년 기본 과정(${expected})으로 잠근다`,
+    String(claimCall?.body ?? '').includes(`"curriculum":"${expected}"`),
+    String(claimCall?.body ?? '').slice(0, 90),
+  )
+  expect('미선택: 저장에도 같은 과정', out.saved?.curriculum === expected, String(out.saved?.curriculum))
+  expect('미선택: 초1-1 로 잡히지 않는다', out.saved?.curriculum !== '초1-1' || expected === '초1-1')
 }
 
 console.log(results.every(Boolean) ? 'ALL ASK-AI LOGIC CHECKS PASSED' : `${results.filter((ok) => !ok).length} FAILED`)

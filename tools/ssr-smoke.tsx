@@ -30,6 +30,8 @@ import { AiAnswerBlock } from '../src/student/AiAnswerBlock'
 import { CoursePicker } from '../src/student/CoursePicker'
 import { QuestionBoardScreen } from '../src/student/QuestionBoardScreen'
 import { QuestionRoomDetailView, QuestionRoomScreen } from '../src/student/QuestionRoomScreen'
+import { NoticeModal } from '../src/student/NoticePopup'
+import type { Notice } from '../src/lib/noticeBoard'
 import { StudentHomeScreen } from '../src/student/StudentHomeScreen'
 import { ResultScreen } from '../src/student/ResultScreen'
 import { LiveKintounStrip } from '../src/student/LiveKintounStrip'
@@ -99,6 +101,24 @@ const student: Student = {
   created_at: '2026-11-19T00:00:00Z',
   nickname: '달토끼',
   dragonball_count: 7,
+}
+
+/* 📢 공지 스모크용 (2026-12-09) */
+const noticeA: Notice = {
+  id: 'notice-1',
+  title: '12월 20일 학원 휴무 안내',
+  body: '12월 20일(토)은 학원 사정으로 쉬어요.\n숙제는 미리 올려 주세요.',
+  active: true,
+  created_at: '2026-12-09T11:04:00Z',
+  created_by: '원장님',
+}
+const noticeB: Notice = {
+  id: 'notice-0',
+  title: '12월 19일~28일 겨울방학 여행',
+  body: '여행 기간에는 학원 공부 기록이 쉬어요.',
+  active: true,
+  created_at: '2026-12-08T09:30:00Z',
+  created_by: '원장님',
 }
 
 const result: FinishResult = {
@@ -519,7 +539,7 @@ const cases: [string, () => JSX.Element][] = [
       <ChooseStudentScreen code="0213" candidates={[student, { ...student, id: 'x', name: '서루빈' }]} busy={false} onSelect={() => {}} onBack={() => {}} />
     ),
   ],
-  ['StudentHomeScreen', () => <StudentHomeScreen student={student} onStart={() => {}} onExit={() => {}} onQuestions={() => {}} onQuestionRoom={() => {}} roomCount={12} unreadAnswers={2} />],
+  ['StudentHomeScreen', () => <StudentHomeScreen student={student} onStart={() => {}} onExit={() => {}} onQuestions={() => {}} onQuestionRoom={() => {}} roomCount={12} unreadAnswers={2} noticeCount={1} onNotices={() => {}} />],
   [
     'StudentHomeScreen(선생님 답변 배너)',
     () => (
@@ -749,6 +769,27 @@ const cases: [string, () => JSX.Element][] = [
   ],
   ['QuestionAskForm', () => <QuestionAskForm studentId={student.id} grade={student.grade} />],
   ['CoursePicker(중1-2)', () => <CoursePicker value="중1-2" onChange={() => {}} />],
+  ['CoursePicker(고르지 않음)', () => <CoursePicker value="" onChange={() => {}} autoCourse="초1-2" />],
+  [
+    'NoticeModal(팝업)',
+    () => (
+      <NoticeModal
+        student={student}
+        notices={[noticeA, noticeB]}
+        unseen={[noticeA, noticeB]}
+        variant="popup"
+        open
+        onClose={() => {}}
+        onSeen={() => {}}
+      />
+    ),
+  ],
+  [
+    'NoticeModal(공지함)',
+    () => (
+      <NoticeModal student={student} notices={[noticeA, noticeB]} unseen={[noticeB]} variant="list" open onClose={() => {}} onSeen={() => {}} />
+    ),
+  ],
   [
     'AiAnswerBlock(풀이 받음)',
     () => (
@@ -1122,7 +1163,7 @@ const questionChecks: [string, boolean][] = [
   ['질문: 관리자 7일 보관 안내', questionsPanelHtml.includes('7일')],
   ['질문: 관리자 질문함 탭', adminHtml.includes('질문함')],
   ['스와이프: 관리자 화면에 좌우 스와이프 탭 이동', adminHtml.includes('data-admin-swipe="tab"')],
-  ['스와이프: 관리자 탭 다섯 개', ['실시간', '공부기록', '숙제관리', '질문함', '랭킹'].every((label) => adminHtml.includes(`>${label}<`) || adminHtml.includes(label))],
+  ['스와이프: 관리자 탭 여섯 개(공지 포함)', ['실시간', '공부기록', '숙제관리', '질문함', '공지', '랭킹'].every((label) => adminHtml.includes(`>${label}<`) || adminHtml.includes(label))],
   ['스와이프: 관리자 탭에 「학생 관리」 없음', !adminHtml.includes('학생 관리')],
   ['알림: 관리자 질문함에 알림 설정', questionsPanelHtml.includes('새 질문 알림')],
   ['알림: 알림 켜기 버튼', (rendered['PushNotifyPanel(새 질문 알림)'] ?? '').includes('알림 켜기')],
@@ -1150,14 +1191,14 @@ const aiConfusedHtml = rendered['AiAnswerBlock(AI 풀이 · 🤔 그래도 모�
 const aiBoxHtml = rendered['AiAnswerBox(긴 AI 풀이 — 관리자)'] ?? ''
 const aiChecks: [string, boolean][] = [
   ['AI: 질문 폼에 과정 고르기', askHtml.includes('어떤 과정 문제인가요?') && askHtml.includes('data-course-picker')],
-  ['AI: 학년(초1) 기본 과정이 골라져 있음', askHtml.includes('data-course-selected="초1-2"')],
+  ['AI: 질문 폼의 과정은 이어받기 전까지 비어 있음(초1-1 로 잡히지 않음)', askHtml.includes('data-course-selected=""') && askHtml.includes('선택 안 함')],
   ['AI: 과정 탭 초·중·고', askHtml.includes('data-course-tab="elementary"') && askHtml.includes('data-course-tab="high"')],
   ['AI: 과정 칩(초등)', askHtml.includes('data-course-chip="초1-1"') && askHtml.includes('data-course-chip="초6-2"')],
   ['AI: 질문 폼에 AI 안내 문구', askHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
   ['AI: 질문 폼에 AI에게 물어보기 안내', askHtml.includes('AI에게 물어보기')],
   ['AI: 과정 고르기 제목·고른 과정 배지', coursePickerHtml.includes('어떤 과정 문제인가요?') && coursePickerHtml.includes('data-course-selected="중1-2"')],
   ['AI: 과정 고르기 중등 칩', coursePickerHtml.includes('data-course-chip="중1-1"') && coursePickerHtml.includes('data-course-chip="중3-2"')],
-  ['AI: 선행 기본 안내', coursePickerHtml.includes('선행·복습')],
+  ['AI: 이어받기 안내', coursePickerHtml.includes('지난번에 고른 과정')],
   ['AI: 버튼(아직 안 물어봄)', aiAskHtml.includes('data-ai-ask="ai-2"') && aiAskHtml.includes('🤖 AI에게 물어보기')],
   ['AI: 버튼 아래 고른 과정·안내', aiAskHtml.includes('초3-1 과정 안에서') && aiAskHtml.includes('AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요')],
   ['AI: 이미 받은 풀이 제목', aiDoneHtml.includes('AI 선오공이의 풀이') && aiDoneHtml.includes('data-ai-answer="ai-1"')],
@@ -1182,6 +1223,41 @@ const aiChecks: [string, boolean][] = [
   ['AI 반응: 관리자 안내에 선생님 확인 필요', questionsPanelHtml.includes('🙋 그래도 모르겠어요') && questionsPanelHtml.includes('선생님 확인 필요')],
 ]
 for (const [name, ok] of aiChecks) {
+  if (!ok) failed += 1
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
+}
+
+/* 📢 공지 팝업·공지함 + 과정 미선택 표시 (2026-12-09) */
+const noticePopupHtml = rendered['NoticeModal(팝업)'] ?? ''
+const noticeListHtml = rendered['NoticeModal(공지함)'] ?? ''
+const noCoursePickerHtml = rendered['CoursePicker(고르지 않음)'] ?? ''
+const noticeChecks: [string, boolean][] = [
+  [
+    '공지: 팝업에 제목·내용·날짜',
+    noticePopupHtml.includes('12월 20일 학원 휴무 안내') &&
+      noticePopupHtml.includes('숙제는 미리 올려 주세요') &&
+      noticePopupHtml.includes('12월 9일 (수) 20:04'),
+  ],
+  ['공지: 팝업은 가장 최근 안 본 공지', noticePopupHtml.includes('data-notice-popup="notice-1"')],
+  ['공지: 팝업에 더 있음 안내', noticePopupHtml.includes('안 본 공지가 하나 더 있어요')],
+  ['공지: 모달마다 새 공지 알림 토글', noticePopupHtml.includes('새 공지 알림 받기') && noticeListHtml.includes('새 공지 알림 받기')],
+  ['공지: 공지함 제목·목록', noticeListHtml.includes('📢 선오공 공지') && noticeListHtml.includes('data-notice-row="notice-0"')],
+  ['공지: 공지함은 안 본 공지에 새 공지 표시', noticeListHtml.includes('data-notice-unseen="true"') && noticeListHtml.includes('새 공지')],
+  ['공지: 확인 버튼', noticePopupHtml.includes('확인') && noticeListHtml.includes('확인')],
+  ['공지: 홈에 공지 버튼', homeHtml.includes('data-notice-entry="true"')],
+  ['과정 미선택: 카드에 「선택한 과정이 없습니다」', (rendered['QuestionRoomDetailView(친구들의 질문방)'] ?? '').includes('선택한 과정이 없습니다')],
+  [
+    '과정 미선택: 고른 과정이 없으면 「선택 안 함」',
+    noCoursePickerHtml.includes('data-course-selected=""') &&
+      noCoursePickerHtml.includes('선택 안 함') &&
+      noCoursePickerHtml.includes('data-course-none-hint="true"'),
+  ],
+  [
+    '과정 미선택: 학년 과정 자동 선택 버튼(강제 아님)',
+    noCoursePickerHtml.includes('data-course-auto="초1-2"') && noCoursePickerHtml.includes('학년에 맞는 과정 자동 선택'),
+  ],
+]
+for (const [name, ok] of noticeChecks) {
   if (!ok) failed += 1
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
 }
@@ -1379,7 +1455,7 @@ for (const [name, ok] of calendarChecks) {
 /* 관리자 탭 — 「학생 관리」 탭은 2026-11-27 에 뺐다(원생 정보·닉네임 관리는 「훈출」의 원생·포인트에서) */
 const adminTabChecks: [string, boolean][] = [
   ['관리자 탭: 학생 관리 없음', !(ADMIN_TAB_ORDER as readonly string[]).includes('students')],
-  ['관리자 탭: 실시간·공부기록·숙제관리·질문함·랭킹 순서 5개', ADMIN_TAB_ORDER.join(',') === 'kintoun,dashboard,homework,questions,ranking'],
+  ['관리자 탭: 실시간·공부기록·숙제관리·질문함·공지·랭킹 순서 6개', ADMIN_TAB_ORDER.join(',') === 'kintoun,dashboard,homework,questions,notices,ranking'],
 ]
 for (const [name, ok] of adminTabChecks) {
   if (!ok) failed += 1

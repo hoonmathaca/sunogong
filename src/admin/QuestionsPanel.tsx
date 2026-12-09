@@ -5,6 +5,7 @@ import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import { Modal } from '../components/Modal'
 import * as questionsApi from '../lib/questions'
+import { courseLabel, hasCourse } from '../lib/curriculum'
 import {
   ANSWER_MEDIA_ACCEPT,
   answerStateLabel,
@@ -607,14 +608,17 @@ export function QuestionsPanel({ onUnansweredChange }: QuestionsPanelProps): JSX
                       </p>
                       <p className="mt-0.5 text-[10.5px] font-semibold text-navy/40">
                         {formatQuestionTime(question.created_at)}
-                        {question.curriculum ? (
-                          <span
-                            data-admin-question-course={question.curriculum}
-                            className="ml-1.5 rounded-full bg-blue-soft px-1.5 py-0.5 text-[10px] font-bold text-navy/55"
-                          >
-                            {question.curriculum}
-                          </span>
-                        ) : null}
+                        {/* 과정을 고르지 않은 질문도 회색 칩으로 보여 준다 (2026-12-09) */}
+                        <span
+                          data-admin-question-course={question.curriculum ?? ''}
+                          className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            hasCourse(question.curriculum)
+                              ? 'bg-blue-soft text-navy/55'
+                              : 'bg-[#F1F4F9] text-navy/40'
+                          }`}
+                        >
+                          {courseLabel(question.curriculum)}
+                        </span>
                       </p>
                     </div>
                     <span

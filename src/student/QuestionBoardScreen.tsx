@@ -4,6 +4,7 @@ import { ImageViewer } from '../components/ImageViewer'
 import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import * as questionsApi from '../lib/questions'
+import { courseLabel, hasCourse } from '../lib/curriculum'
 import {
   countAiUnderstood,
   countNeedsTeacher,
@@ -243,14 +244,17 @@ export function QuestionBoardScreen({ student, onBack, focusId = null, onUnreadC
                         {newlyRead.includes(question.id) ? (
                           <span className="rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white">새 답변</span>
                         ) : null}
-                        {question.curriculum ? (
-                          <span
-                            data-question-course={question.curriculum}
-                            className="rounded-full border border-blue-line bg-white px-2 py-1 text-[10px] font-bold text-navy/50"
-                          >
-                            {question.curriculum}
-                          </span>
-                        ) : null}
+                        {/* 과정을 고르지 않은 질문도 회색 칩으로 보여 준다 (2026-12-09) */}
+                        <span
+                          data-question-course={question.curriculum ?? ''}
+                          className={`rounded-full border px-2 py-1 text-[10px] font-bold ${
+                            hasCourse(question.curriculum)
+                              ? 'border-blue-line bg-white text-navy/50'
+                              : 'border-[#DDE3ED] bg-[#F1F4F9] text-navy/40'
+                          }`}
+                        >
+                          {courseLabel(question.curriculum)}
+                        </span>
                       </div>
                       <span className="text-[11px] font-semibold text-navy/40">
                         {formatQuestionTime(question.created_at)}

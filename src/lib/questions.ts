@@ -7,6 +7,7 @@
  */
 import { friendlyError, NOT_CONFIGURED_MESSAGE, type ApiResult } from './api'
 import { aiErrorMessage, AI_THINKING_MESSAGE } from './aiAnswer'
+import { courseForSave } from './curriculum'
 import { heicToJpeg, isHeicFile } from './heic'
 import { prepareQuestionImage } from './imageCompress'
 import {
@@ -130,6 +131,26 @@ export const countPublishedQuestions = () =>
   )
 
 /**
+ * 이 학생이 가장 최근에 올린 질문의 과정 (없으면 null).
+ * 질문 폼을 열었을 때 「마지막에 고른 과정」을 이어받는 두 번째 길 (2026-12-09).
+ * 실패해도 조용히 null — 화면은 과정을 고르지 않은 채로 열린다.
+ */
+export const latestQuestionCourse = (studentId: string) =>
+  run<string | null>(() =>
+    supabase
+      .from('study_questions')
+      .select('curriculum')
+      .eq('student_id', studentId)
+      .not('curriculum', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then((res) => ({
+        data: (((res.data ?? [])[0] as { curriculum?: string | null } | undefined)?.curriculum ?? null) as string | null,
+        error: res.error,
+      })),
+  )
+
+/**
  * 질문방 공개/가리기 — 제목을 다듬고 공개 시각을 남긴다.
  * (선생님 답변도 AI 풀이도 없는 질문은 공개할 수 없다 — set_question_room 함수가 같은 규칙으로 막는다)
  */
@@ -240,7 +261,7 @@ export interface CreateQuestionInput {
   studentId: string
   memo?: string
   file: File
-  /** 학생이 고른 과정 (예: '중1-2') — AI 풀이가 이 범위 안에서만 나가게 한다 */
+  /** 학생이 고른 과정 (예: '중1-2') — 고르지 않으면 null 로 저장한다. AI 풀이는 학년 기본 과정으로 나간다 */
   curriculum?: string | null
 }
 
@@ -276,7 +297,8 @@ export async function createQuestion(input: CreateQuestionInput): Promise<ApiRes
         student_id: input.studentId,
         memo: normalizeMemo(input.memo) || null,
         image_path: path,
-        curriculum: input.curriculum ?? null,
+        /* 고르지 않은 과정은 빈 값이 아니라 null 로 저장한다 (DB check: 1~40자 또는 null) */
+        curriculum: courseForSave(input.curriculum),
       })
       .select('*')
       .single()

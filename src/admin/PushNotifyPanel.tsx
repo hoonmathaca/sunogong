@@ -32,7 +32,8 @@ export function PushNotifyPanel(): JSX.Element {
   }, [])
 
   const refreshDevices = useCallback(async () => {
-    const res = await countPushDevices()
+    /* 이 화면은 「새 질문 알림」이라 관리자 기기만 센다 (학생 공지 알림 기기는 공지 탭에) */
+    const res = await countPushDevices('admin')
     setDevices(res.ok ? res.data : null)
   }, [])
 

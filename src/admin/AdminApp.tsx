@@ -13,11 +13,13 @@ import {
 import { ACADEMY_NAME } from '../lib/academy'
 import * as questionsApi from '../lib/questions'
 import * as homeworkApi from '../lib/homework'
+import * as noticesApi from '../lib/notices'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { AdminLogin } from './AdminLogin'
 import { Dashboard } from './Dashboard'
 import { HomeworkPanel } from './HomeworkPanel'
 import { KintounPanel } from './KintounPanel'
+import { NoticePanel } from './NoticePanel'
 import { QuestionsPanel } from './QuestionsPanel'
 import { RankingPanel } from './RankingPanel'
 import { useStudents } from './useStudents'
@@ -54,7 +56,7 @@ export interface AdminAppProps {
 }
 
 /**
- * 관리자 화면: 실시간 · 공부기록 · 숙제관리 · 질문함 · 랭킹 (모바일에서는 좌우로 밀어 탭 이동)
+ * 관리자 화면: 실시간 · 공부기록 · 숙제관리 · 질문함 · 공지 · 랭킹 (모바일에서는 좌우로 밀어 탭 이동)
  *
  * `공부기록` 탭 이름은 2026-11-28 에 「대시보드」에서 바꿨고, 탭 순서와 첫 화면도 실시간이 먼저 오도록 훈출과 맞췄다.
  * 「학생 관리」 탭은 2026-11-27 에 뺐다 — 원생 정보·닉네임 관리는 통합 앱 「훈출」(`원생·포인트`)에서 한곳으로 맡는다.
@@ -65,6 +67,8 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
   const [tab, setTab] = useState<Tab>(readInitialTab)
   const [unanswered, setUnanswered] = useState(0)
   const [pendingHomework, setPendingHomework] = useState(0)
+  /* 공지 탭 배지 — 최근 7일 안에 보낸 켜진 공지 수 (2026-12-09) */
+  const [recentNotices, setRecentNotices] = useState(0)
   const { students, loading, error, reload } = useStudents()
 
   /* 모바일 좌우 스와이프로 탭 이동 — 손가락이 닿은 곳과 뗀 곳만 본다 */
@@ -99,6 +103,20 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
     return () => window.clearInterval(id)
   }, [signedIn, refreshPendingHomework])
 
+  /** 공지 탭 배지 — 최근 7일 공지 수 */
+  const refreshNotices = useCallback(() => {
+    void noticesApi.countRecentNotices(7).then((res) => {
+      if (res.ok) setRecentNotices(res.data)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!signedIn) return
+    refreshNotices()
+    const id = window.setInterval(refreshNotices, 60_000)
+    return () => window.clearInterval(id)
+  }, [signedIn, refreshNotices])
+
   const signIn = () => {
     try {
       localStorage.setItem(STORAGE_KEY, '1')
@@ -112,6 +130,7 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
     setTab(next)
     if (next === 'questions') refreshUnanswered()
     if (next === 'homework') refreshPendingHomework()
+    if (next === 'notices') refreshNotices()
   }
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
@@ -194,6 +213,7 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
               { key: 'dashboard', label: '공부기록' },
               { key: 'homework', label: '숙제관리' },
               { key: 'questions', label: '질문함' },
+              { key: 'notices', label: '공지' },
               { key: 'ranking', label: '랭킹' },
             ] as { key: Tab; label: string }[]
           ).map((item) => (
@@ -224,6 +244,15 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
                   {pendingHomework > 99 ? '99+' : pendingHomework}
                 </span>
               ) : null}
+              {item.key === 'notices' && recentNotices > 0 ? (
+                <span
+                  className={`ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular ${
+                    tab === 'notices' ? 'bg-white text-navy' : 'bg-[#6D3BD6] text-white'
+                  }`}
+                >
+                  {recentNotices > 99 ? '99+' : recentNotices}
+                </span>
+              ) : null}
             </button>
           ))}
         </nav>
@@ -247,6 +276,7 @@ export function AdminApp({ onBack }: AdminAppProps): JSX.Element {
             />
           ) : null}
           {tab === 'questions' ? <QuestionsPanel onUnansweredChange={setUnanswered} /> : null}
+          {tab === 'notices' ? <NoticePanel /> : null}
           {tab === 'homework' ? <HomeworkPanel onPendingChange={setPendingHomework} /> : null}
           {tab === 'kintoun' ? (
             <KintounPanel

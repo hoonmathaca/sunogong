@@ -1157,15 +1157,44 @@ create table if not exists public.push_subscriptions (
   p256dh      text not null,
   auth        text not null,
   user_agent  text,
+  -- 이 기기가 받을 알림 종류 (2026-12-09) — 'admin' 새 질문 · 'student' 공지
+  audience    text not null default 'admin',
   created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
+  updated_at  timestamptz not null default now(),
+  constraint push_subscriptions_audience_chk check (audience in ('admin', 'student'))
 );
 
 create index if not exists push_subscriptions_created_idx
   on public.push_subscriptions (created_at desc);
 
+create index if not exists push_subscriptions_audience_idx
+  on public.push_subscriptions (audience);
+
 -- 같은 질문으로 두 번 알리지 않게
  alter table public.study_questions add column if not exists push_notified_at timestamptz;
+
+-- ---------------------------------------------------------------------
+-- 3.5.1 📢 관리자 공지 (2026-12-09 추가)
+--     원장님이 쓴 공지 — 학생 앱 팝업·공지함 + 학생 기기 웹 푸시
+--     자세한 변경 이력은 supabase/migrate-2026-12-09-notices.sql
+-- ---------------------------------------------------------------------
+create table if not exists public.notices (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null,
+  body        text not null,
+  active      boolean not null default true,
+  created_at  timestamptz not null default now(),
+  created_by  text,
+  constraint notices_title_len check (length(btrim(title)) between 1 and 80),
+  constraint notices_body_len  check (length(btrim(body)) between 1 and 2000)
+);
+
+create index if not exists notices_active_created_idx
+  on public.notices (created_at desc)
+  where active;
+
+create index if not exists notices_created_idx
+  on public.notices (created_at desc);
 
 -- 질문 사진 · 답변 사진/동영상 버킷 (비공개, 1개 50MB 까지)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -2431,6 +2460,10 @@ drop policy if exists push_subscriptions_anon_all on public.push_subscriptions;
 create policy push_subscriptions_anon_all on public.push_subscriptions
   for all to anon, authenticated using (true) with check (true);
 
+drop policy if exists notices_anon_all on public.notices;
+create policy notices_anon_all on public.notices
+  for all to anon, authenticated using (true) with check (true);
+
 drop policy if exists dragonball_grants_anon_all on public.dragonball_grants;
 create policy dragonball_grants_anon_all on public.dragonball_grants
   for all to anon, authenticated using (true) with check (true);
@@ -2460,7 +2493,7 @@ create policy question_images_delete on storage.objects
   using (bucket_id = 'question-images');
 
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.students, public.study_sessions, public.study_logs, public.study_questions, public.push_subscriptions, public.dragonball_grants to anon, authenticated;
+grant select, insert, update, delete on public.students, public.study_sessions, public.study_logs, public.study_questions, public.push_subscriptions, public.dragonball_grants, public.notices to anon, authenticated;
 
 grant execute on function public.server_now() to anon, authenticated;
 grant execute on function public.kst_today() to anon, authenticated;

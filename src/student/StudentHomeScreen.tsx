@@ -53,6 +53,10 @@ interface StudentHomeScreenProps {
   refreshKey?: number
   /** 학원 등원 중(훈출이 연 학원 세션이 진행 중) — 숙제 공부를 시작할 수 없다 (2026-11-28) */
   academyActive?: boolean
+  /** 안 본 공지 수 (📢 공지 버튼 배지, 2026-12-09) */
+  noticeCount?: number
+  /** 「📢 공지」 버튼 — 지난 공지 목록 열기 */
+  onNotices?: () => void
   busy?: boolean
 }
 
@@ -76,6 +80,8 @@ export function StudentHomeScreen({
   onPendingProblems,
   refreshKey = 0,
   academyActive = false,
+  noticeCount = 0,
+  onNotices,
   busy = false,
 }: StudentHomeScreenProps): JSX.Element {
   const [logs, setLogs] = useState<StudyLog[]>([])
@@ -201,6 +207,27 @@ export function StudentHomeScreen({
             나가기
           </button>
         </header>
+        {onNotices ? (
+          <button
+            type="button"
+            onClick={onNotices}
+            data-notice-entry="true"
+            aria-label={noticeCount > 0 ? `공지 ${noticeCount}개 보기` : '공지 보기'}
+            className={`relative mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold transition active:scale-[0.98] ${
+              noticeCount > 0
+                ? 'border-[#E9A400]/45 bg-[#FFF6DA] text-[#7A5B00]'
+                : 'border-blue-line bg-white text-navy/60'
+            }`}
+          >
+            <span aria-hidden="true">📢</span>
+            공지
+            {noticeCount > 0 ? (
+              <span className="rounded-full bg-[#E0453E] px-1.5 py-0.5 text-[10px] font-bold text-white tabular">
+                {noticeCount > 99 ? '99+' : noticeCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
 
         {/* 선생님 답변이 도착하면 로그인 직후 맨 위에서 바로 알린다 (2026-11-28) */}
         {unreadAnswer ? (

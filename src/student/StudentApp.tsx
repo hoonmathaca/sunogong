@@ -8,6 +8,7 @@ import { isAcademySessionActive } from '../lib/session'
 import type { AutoEndResult, FinishResult, Student, StudyQuestion, StudySession } from '../lib/types'
 import { ChooseStudentScreen } from './ChooseStudentScreen'
 import { CodeEntryScreen } from './CodeEntryScreen'
+import { NoticeModal, useNotices } from './NoticePopup'
 import { PendingProblemsModal } from './PendingProblemsModal'
 import { QuestionBoardScreen } from './QuestionBoardScreen'
 import { QuestionRoomScreen } from './QuestionRoomScreen'
@@ -95,6 +96,11 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
   /* 질문방 상세를 보고 있으면 뒤로가기는 목록으로 (화면이 알려 준다) */
   const roomDetailOpen = useRef(false)
   const [roomBackSignal, setRoomBackSignal] = useState(0)
+  /* 📢 공지 — 안 본 공지 팝업과 「📢 공지」 목록 (2026-12-09) */
+  const notices = useNotices(student?.id ?? null)
+  const [noticeListOpen, setNoticeListOpen] = useState(false)
+  /* 이번 화면에서 이미 확인한 공지 — 다시 팝업을 띄우지 않는다 */
+  const [noticeAcked, setNoticeAcked] = useState<string[]>([])
 
   const discardMessage = (reason: DiscardReason) =>
     reason === 'stale'
@@ -287,8 +293,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
     [],
   )
 
-  const handleFinished = useCallback((data: FinishResult, reason: FinishReason) => {
-    setLastKind(normalizeKind(data.kind))
+  const handleFinished = useCallback((data: FinishResult, reason: FinishReason) => {    setLastKind(normalizeKind(data.kind))
     setResult({ data, reason })
     setPhase('result')
   }, [])
@@ -396,6 +401,8 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           refreshKey={homeRefresh}
           academyActive={academyActive}
           busy={busy}
+          noticeCount={notices.unseenCount}
+          onNotices={() => setNoticeListOpen(true)}
         />
       ) : null}
 
@@ -495,6 +502,39 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           </button>
         </div>
       ) : null}
+
+      {/* 📢 안 본 공지가 있으면 접속하자마자 팝업 (접속 중 새 공지도 60초 안에 뜬다) */}
+      <NoticeModal
+        student={student}
+        notices={notices.notices}
+        unseen={notices.unseen}
+        loading={notices.loading}
+        error={notices.error}
+        variant="popup"
+        open={
+          Boolean(student) &&
+          !noticeListOpen &&
+          notices.unseen.length > 0 &&
+          !noticeAcked.includes(notices.unseen[0].id)
+        }
+        onClose={() => setNoticeAcked((prev) => [...prev, ...notices.unseen.map((notice) => notice.id)])}
+        onSeen={notices.markSeen}
+        onRetry={notices.reload}
+      />
+
+      {/* 📢 공지 — 홈의 종 버튼으로 연 지난 공지 목록 */}
+      <NoticeModal
+        student={student}
+        notices={notices.notices}
+        unseen={notices.unseen}
+        loading={notices.loading}
+        error={notices.error}
+        variant="list"
+        open={noticeListOpen}
+        onClose={() => setNoticeListOpen(false)}
+        onSeen={notices.markSeen}
+        onRetry={notices.reload}
+      />
     </div>
   )
 }

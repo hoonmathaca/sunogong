@@ -1,7 +1,8 @@
 /**
  * 새 질문 웹 푸시 알림 — Vercel Serverless Function (POST /api/notify-question)
  *
- *  · 학생이 질문을 올리면  { questionId }  를 받아 push_subscriptions 의 모든 기기로 알림을 보낸다.
+ *  · 학생이 질문을 올리면  { questionId }  를 받아 push_subscriptions 의 **관리자(audience='admin') 기기**로 알림을 보낸다.
+ *    (2026-12-09 부터 학생이 공지 알림을 켜 둬도 새 질문 알림은 학생 폰으로 가지 않는다)
  *  · 관리자 화면의 '테스트 알림 보내기'는  { test: true } + x-sunogong-admin 머리글(관리자 비밀번호).
  *  · 만료된 구독(404/410)은 표에서 지운다.
  *
@@ -132,7 +133,10 @@ async function restRequest(
 }
 
 async function listSubscriptions(): Promise<PushSubscriptionRow[]> {
-  const res = await restRequest('push_subscriptions?select=id,endpoint,p256dh,auth', { method: 'GET' })
+  /* 새 질문 알림은 관리자 기기로만 — 학생이 공지 알림을 켜 둬도 질문 알림은 가지 않는다 (2026-12-09) */
+  const res = await restRequest('push_subscriptions?audience=eq.admin&select=id,endpoint,p256dh,auth', {
+    method: 'GET',
+  })
   if (!res.ok) throw new Error(`subscriptions_read_failed_${res.status}`)
   return Array.isArray(res.data) ? (res.data as PushSubscriptionRow[]) : []
 }

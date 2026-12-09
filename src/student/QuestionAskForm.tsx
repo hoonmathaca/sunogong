@@ -3,7 +3,7 @@ import { useImeField } from '../components/ImeField'
 import { Spinner } from '../components/Keypad'
 import { PhotoCaptureButton } from '../components/PhotoCaptureButton'
 import { PhotoInputButton } from '../components/PhotoInputButton'
-import { AI_DISCLAIMER, defaultCourseFor, DEFAULT_COURSE } from '../lib/curriculum'
+import { AI_DISCLAIMER, courseForSave, defaultCourseFor, initialCourse, isCourse, lastCourseKey, parseLastCourse } from '../lib/curriculum'
 import { prepareQuestionImage } from '../lib/imageCompress'
 import * as questionsApi from '../lib/questions'
 import { QUESTION_MEMO_MAX } from '../lib/questionBoard'
@@ -33,6 +33,26 @@ function kstMonthNow(): number {
   return Number.isFinite(month) && month >= 1 && month <= 12 ? month : new Date().getMonth() + 1
 }
 
+/** 이 기기에 남긴 마지막 과정 (없거나 잘못된 값이면 '') */
+function readLastCourse(studentId: string): string {
+  try {
+    return parseLastCourse(window.localStorage.getItem(lastCourseKey(studentId)))
+  } catch {
+    return ''
+  }
+}
+
+/** 마지막으로 고른 과정을 이 기기에 남긴다 — 다음 질문에 이어서 눌러 둔다 */
+function rememberCourse(studentId: string, course: string): void {
+  const value = (course ?? '').trim()
+  if (!isCourse(value)) return
+  try {
+    window.localStorage.setItem(lastCourseKey(studentId), value)
+  } catch {
+    /* 저장 실패해도 이번 질문은 그대로 */
+  }
+}
+
 /**
  * 문제 사진 + 한 줄 메모를 받아 질문을 올리는 폼.
  *
@@ -56,8 +76,43 @@ export function QuestionAskForm({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [memo, setMemo] = useState('')
-  /** 어떤 과정 문제인지 — 학년에 맞는 과정이 미리 골라져 있다 (2026-12-07) */
-  const [course, setCourse] = useState(() => defaultCourseFor(grade, kstMonthNow()) || DEFAULT_COURSE)
+  /**
+   * 어떤 과정 문제인지 — 2026-12-09 원장님 지시:
+   *  · 이 기기에 남긴 마지막 과정 → 이 학생이 가장 최근에 올린 질문의 과정 → 없으면 '' (고르지 않음)
+   *  · 고르지 않으면 「선택한 과정이 없습니다」로 올라가고(null 저장), AI 풀이는 학생 학년·학기 기본 과정으로 푼다.
+   *  · 학년 과정을 미리 강제로 골라 두지 않는다(고르지 않은 질문이 모두 한 과정으로 잡히던 문제).
+   */
+  const [course, setCourse] = useState('')
+  /** 학생이(또는 이어받은 값으로) 과정을 정했는지 — 늦게 온 최근 질문 값이 덮어쓰지 않게 */
+  const courseDecided = useRef(false)
+  /** 학년에 맞는 기본 과정 — 「자동 선택」 버튼에만 쓴다 (저절로 골라지지 않는다) */
+  const autoCourse = defaultCourseFor(grade, kstMonthNow())
+
+  /* 열 때 한 번만: 기기 저장값 → 최근 질문의 과정 */
+  useEffect(() => {
+    const saved = readLastCourse(studentId)
+    if (saved) {
+      courseDecided.current = true
+      setCourse(saved)
+      return undefined
+    }
+    let alive = true
+    void questionsApi.latestQuestionCourse(studentId).then((res) => {
+      if (!alive || courseDecided.current) return
+      const next = initialCourse('', res.ok ? res.data : null)
+      if (next) setCourse(next)
+    })
+    return () => {
+      alive = false
+    }
+  }, [studentId])
+
+  /** 과정 칩을 누르면 그 값을 기기에 남긴다 (한 번 더 누르면 선택을 풀 수 있다) */
+  const pickCourse = (next: string) => {
+    courseDecided.current = true
+    setCourse(next)
+    rememberCourse(studentId, next)
+  }
   const [busy, setBusy] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [stage, setStage] = useState<'idle' | 'preparing' | 'uploading'>('idle')
@@ -158,11 +213,13 @@ export function QuestionAskForm({
     // 사진 준비(줄이기)가 끝나면 올리는 중으로 바꿔 준다
     const stageTimer = window.setTimeout(() => setStage('uploading'), 1200)
     try {
-      const res = await questionsApi.createQuestion({ studentId, memo, file, curriculum: course })
+      const res = await questionsApi.createQuestion({ studentId, memo, file, curriculum: courseForSave(course) })
       if (!res.ok) {
         setError(res.error)
         return
       }
+      /* 올린 과정을 다음 질문에 이어 둔다 */
+      rememberCourse(studentId, course)
       reset()
       setDone(true)
       setPosted(res.data)
@@ -240,7 +297,7 @@ export function QuestionAskForm({
         </div>
       )}
 
-      <CoursePicker value={course} onChange={setCourse} disabled={busy || preparing} />
+      <CoursePicker value={course} onChange={pickCourse} autoCourse={autoCourse} disabled={busy || preparing} />
 
       <label className="block">
         <span className="text-[12px] font-bold text-navy/60">한 줄 메모 (선택)</span>
@@ -301,7 +358,7 @@ export function QuestionAskForm({
 
       {!done ? (
         <p className="text-[10.5px] font-semibold leading-snug text-navy/40">
-          🤖 올린 뒤 <strong className="text-navy/60">AI에게 물어보기</strong>를 누르면 {course} 과정 안에서 단계별 풀이를 받을 수 있어요.
+          🤖 올린 뒤 <strong className="text-navy/60">AI에게 물어보기</strong>를 누르면 {course.trim() || '학생 학년에 맞는 과정'} 안에서 단계별 풀이를 받을 수 있어요.
           <span className="mt-0.5 block">{AI_DISCLAIMER}</span>
         </p>
       ) : null}

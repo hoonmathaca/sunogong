@@ -300,6 +300,58 @@ export function courseScope(course: string | null | undefined): CourseScope {
 
 /** 화면 안내 문구 */
 export const COURSE_PICK_LABEL = '어떤 과정 문제인가요?'
-export const COURSE_PICK_HINT = '학년에 맞는 과정을 골라 두었어요. 선행·복습 중이면 바꿔 주세요.'
+export const COURSE_PICK_HINT =
+  '지난번에 고른 과정을 눌러 두었어요. 다르면 바꿔 주세요. 고르지 않으면 「선택한 과정이 없습니다」로 올라가요.'
+export const COURSE_AUTO_PICK = '학년에 맞는 과정 자동 선택'
+export const COURSE_NONE_CHIP = '선택 안 함'
+/** 과정을 고르지 않은 질문 카드에 보여 줄 회색 칩 (2026-12-09 원장님 지시) */
+export const NO_COURSE_LABEL = '선택한 과정이 없습니다'
+
 export const AI_DISCLAIMER = 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.'
 export const AI_CURRICULUM_LABEL = '2022 개정 교육과정'
+
+/**
+ * 카드에 보여 줄 과정 — 고른 과정이 없으면 「선택한 과정이 없습니다」.
+ * (학생·관리자 화면이 같은 문구를 쓰도록 한 곳에 둔다)
+ */
+export function courseLabel(course: string | null | undefined): string {
+  const value = (course ?? '').trim()
+  return value || NO_COURSE_LABEL
+}
+
+/** 고른 과정이 없는지 (회색 칩으로 보여 줄지) */
+export function hasCourse(course: string | null | undefined): boolean {
+  return (course ?? '').trim() !== ''
+}
+
+/* ------------------------------------------------------------------ */
+/* 마지막에 고른 과정 — 다음 질문에 이어서 눌러 둔다 (2026-12-09)        */
+/* ------------------------------------------------------------------ */
+
+/** 기기에 마지막 과정을 남기는 열쇠 — 학생마다 따로 */
+export const LAST_COURSE_PREFIX = 'sunogong:last-course:'
+
+export function lastCourseKey(studentId: string | null | undefined): string {
+  return `${LAST_COURSE_PREFIX}${(studentId ?? '').trim()}`
+}
+
+/** 저장된 값 → 올바른 과정 (아니면 '') */
+export function parseLastCourse(raw: string | null | undefined): string {
+  const value = (raw ?? '').trim()
+  return isCourse(value) ? value : ''
+}
+
+/**
+ * 질문 폼을 열었을 때 눌러 둘 과정.
+ *   1) 이 기기에 남긴 마지막 과정  2) 이 학생이 가장 최근에 올린 질문의 과정  3) 없으면 ''(고르지 않음)
+ * → 그대로 올리면 null 로 저장되고 카드에 「선택한 과정이 없습니다」가 보인다.
+ *   AI 풀이는 서버가 학생 학년·학기 기본 과정으로 고른다.
+ */
+export function initialCourse(
+  saved: string | null | undefined,
+  recentQuestionCourse: string | null | undefined,
+): string {
+  const fromDevice = parseLastCourse(saved)
+  if (fromDevice) return fromDevice
+  return parseLastCourse(recentQuestionCourse)
+}

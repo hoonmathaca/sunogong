@@ -4,6 +4,7 @@ import { ImageViewer } from '../components/ImageViewer'
 import { PhotoImage } from '../components/PhotoImage'
 import { Spinner } from '../components/Keypad'
 import * as questionsApi from '../lib/questions'
+import { courseLabel } from '../lib/curriculum'
 import {
   ROOM_DETAIL_HINT,
   ROOM_EMPTY_HINT,
@@ -216,7 +217,14 @@ export function QuestionRoomScreen({ onBack, backSignal = 0, onDetailChange }: Q
                           >
                             {course}
                           </span>
-                        ) : null}
+                        ) : (
+                          <span
+                            data-room-course=""
+                            className="rounded-full bg-[#F1F4F9] px-1.5 py-0.5 text-[9.5px] font-bold text-navy/40"
+                          >
+                            {courseLabel(question.curriculum)}
+                          </span>
+                        )}
                         {isAi ? (
                           <span
                             data-room-ai="list"
@@ -301,11 +309,14 @@ export function QuestionRoomDetailView({
                 {isAi ? '🤖 AI 풀이' : '선생님 설명'}
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
-                {course ? (
-                  <span data-room-course={course} className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold text-navy/55">
-                    {course}
-                  </span>
-                ) : null}
+                <span
+                  data-room-course={course}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    course ? 'bg-blue-soft text-navy/55' : 'bg-[#F1F4F9] text-navy/40'
+                  }`}
+                >
+                  {courseLabel(question.curriculum)}
+                </span>
                 <span className="text-[11px] font-semibold text-navy/40">
                   {formatRoomDate(question.answered_at ?? question.ai_answered_at)}
                 </span>

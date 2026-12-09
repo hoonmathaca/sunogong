@@ -132,8 +132,16 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 /* 켜기 / 끄기                                                        */
 /* ------------------------------------------------------------------ */
 
-/** 알림 켜기 — 권한 요청 → 서비스 워커 → push 구독 → Supabase 저장 */
-export async function enablePush(): Promise<ApiResult<PushDeviceStatus>> {
+/**
+ * 이 기기가 받을 알림 종류 (2026-12-09)
+ *  · 'admin'   — 새 질문 알림 (관리자 기기, 지금까지 켠 기기는 모두 admin)
+ *  · 'student' — 새 공지 알림 (학생 기기)
+ * 서로 섞이지 않게 push_subscriptions.audience 에 함께 저장한다.
+ */
+export type PushAudience = 'admin' | 'student'
+
+/** 알림 켜기 — 권한 요청 → 서비스 워커 → push 구독 → Supabase 에 audience 와 함께 저장 */
+export async function enablePush(audience: PushAudience = 'admin'): Promise<ApiResult<PushDeviceStatus>> {
   if (!hasWindow()) return fail(PUSH_UNSUPPORTED_MESSAGE)
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
 
@@ -184,7 +192,7 @@ export async function enablePush(): Promise<ApiResult<PushDeviceStatus>> {
   try {
     const { error } = await supabase
       .from(PUSH_TABLE)
-      .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'endpoint' })
+      .upsert({ ...row, audience, updated_at: new Date().toISOString() }, { onConflict: 'endpoint' })
     if (error) {
       console.warn('[sunogong] 알림 구독 저장 실패:', error.message)
       return fail(describePushDbError(error.message))
@@ -228,13 +236,15 @@ export async function disablePush(): Promise<ApiResult<PushDeviceStatus>> {
 /* 알림 받는 기기 수                                                   */
 /* ------------------------------------------------------------------ */
 
-/** 지금 알림을 받는 기기 수 (Supabase 행 수) */
-export async function countPushDevices(): Promise<ApiResult<number>> {
+/**
+ * 지금 알림을 받는 기기 수 (Supabase 행 수).
+ * audience 를 주면 그 종류만 센다 — 관리자 화면은 새 질문('admin'), 공지 화면은 학생('student').
+ */
+export async function countPushDevices(audience?: PushAudience): Promise<ApiResult<number>> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED_MESSAGE)
   try {
-    const { count, error } = await supabase
-      .from(PUSH_TABLE)
-      .select('id', { count: 'exact', head: true })
+    const query = supabase.from(PUSH_TABLE).select('id', { count: 'exact', head: true })
+    const { count, error } = audience ? await query.eq('audience', audience) : await query
     if (error) return fail(describePushDbError(error.message))
     return { ok: true, data: count ?? 0 }
   } catch (error) {
