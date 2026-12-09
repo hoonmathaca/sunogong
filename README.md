@@ -1986,7 +1986,7 @@ AI 가 지침을 어기고 `x^2` 처럼 써도 저장 전에 위첨자로 바꾼
 | [숨기기] | `active=false` · 학생 화면 조회(`active=true`)에서 빠짐 |
 | [지우기] | 표에서 사라짐 |
 
-- **학생 흐름**(`tools/check-notice.mjs`, 25건 통과): 팝업 제목·본문·날짜 → [확인] → `localStorage` `sunogong:notice:seen:<id>` 에 남고 **다시 열어도 팝업이 또 뜨지 않음** → 홈 「📢 공지」 → 지난 공지 목록·알림 토글 확인.
+- **학생 흐름**(`tools/check-notice.mjs`, 27건 통과): 팝업 제목·본문·날짜 → [확인] → `localStorage` `sunogong:notice:seen:<id>` 에 남고 **다시 열어도 팝업이 또 뜨지 않음** → 홈 「📢 공지」 → 지난 공지 목록·알림 토글 확인. **앱을 켜 둔 채로 공지를 올리면 60초 폴링으로 그 자리에서 팝업이 떴다**(1분 안에 확인).
 - **푸시 API**: 관리자 머리글 없이 **401**, 있으면 학생 구독 0대에서 **200 `{sent:0, removed:0, failed:0, devices:0}`**, 잘못된 id 는 **400**. 실제 기기 푸시는 원장님 폰을 건드리지 않으려고 보내지 않았다(구독 0대라 보낼 곳도 없다).
 - DB 는 **학생 59명 · 질문 32건 그대로**, 검증용 학생·질문·공지·사진은 모두 지웠다(공지 0건). 스크린샷: `downloads/sunogong-notice-admin-360.png`, `sunogong-notice-admin-popup-360.png`, `sunogong-notice-popup-360.png`, `sunogong-notice-list-360.png`, `sunogong-notice-home-360.png`.
 

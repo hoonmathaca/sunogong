@@ -84,6 +84,7 @@ const notice = await run(
     .single(),
 )
 step(`검증용 공지 ${notice.id}`)
+const extraNoticeIds = []
 
 const photo = readFileSync(new URL('./fixtures/cur-pyth-m2-2.png', import.meta.url))
 const questionIds = []
@@ -195,6 +196,27 @@ try {
   await list.getByRole('button', { name: '확인', exact: true }).click()
   await page.waitForTimeout(500)
 
+  /* 접속 중 새 공지 — 60초 폴링으로 팝업이 뜬다 (2026-12-09) */
+  const liveTitle = 'zz접속중 공지 — 1분 안에 떠야 함'
+  const live = await run(
+    supabase
+      .from('notices')
+      .insert({ title: liveTitle, body: '앱을 켜 둔 채로 새 공지가 올라오면 이렇게 떠요.', active: true, created_by: '검증' })
+      .select('id')
+      .single(),
+  )
+  extraNoticeIds.push(live.id)
+  const livePopup = await waitFor(
+    async () => ((await page.locator('[data-notice-modal="popup"]').count()) > 0 ? page.locator('[data-notice-modal="popup"]') : null),
+    { timeout: 75_000, gap: 3_000 },
+  )
+  check('공지: 접속 중 새 공지가 1분 안에 팝업으로 뜬다', Boolean(livePopup))
+  const liveText = livePopup ? await livePopup.innerText() : ''
+  check('공지: 그 팝업이 새로 올린 공지', liveText.includes(liveTitle), liveText.slice(0, 40))
+  if (livePopup) await livePopup.getByRole('button', { name: '확인', exact: true }).click()
+  await page.waitForTimeout(500)
+  await supabase.from('notices').delete().eq('id', live.id)
+
   /* 푸시 API — 학생 구독 0대 · 관리자 확인 */
   const noAuth = await fetch(`${base}/api/notify-notice`, {
     method: 'POST',
@@ -299,6 +321,7 @@ try {
     }
   }
   await supabase.from('notices').delete().eq('id', notice.id)
+  for (const id of extraNoticeIds) await supabase.from('notices').delete().eq('id', id)
   await supabase.from('students').delete().eq('id', student.id)
   const [leftStudents, leftQuestions, leftNotices] = await Promise.all([
     supabase.from('students').select('id').eq('id', student.id),
