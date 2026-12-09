@@ -94,6 +94,13 @@ expect('지침에 확률과 통계 밖 팩토리얼 절대 금지', system.inclu
 expect('지침에 ^ 금지', system.includes('거듭제곱에 ^ 기호(3^2, x^2, (1/3)^6)를 쓰지 않는다'))
 expect('지침에 초·중등 ^ 절대 금지', system.includes('초등·중등 과정에서는 ^ 기호를 절대 쓰지 않는다'))
 expect('지침에 위첨자 글자', system.includes('⁰¹²³⁴⁵⁶⁷⁸⁹'))
+/* 2026-12-09 원장님 지시 — 「소수」는 문맥을 보고 스스로 판단해 바로 풀기 */
+expect('지침에 소수 절', system.includes('[용어 — 소수]'))
+expect('지침에 소수 뜻은 스스로 판단', system.includes('문제에 「소수」가 나오면 그 뜻을 스스로 판단해서 풀어라'))
+expect('지침에 소수 뜻 확인으로 미루지 않기', system.includes('「소수의 뜻 확인이 필요해」처럼 풀이를 미루거나 답을 비우지 말고'))
+expect('지침에 경우의 수·확률은 prime number', system.includes('1보다 크고 약수가 1과 자기 자신뿐인 수: 2, 3, 5, 7, 11, …'))
+expect('지침에 소수점 문맥은 decimal', system.includes('0.xy 같은 소수(decimal — 예: 0.5, 2.7)'))
+expect('지침이 소수를 무조건 prime으로 단정하지 않다', !system.includes('무조건 prime'))
 /* 2026-12-09 원장님 정석 풀이 사진 — 같은 것이 있는 순열도 중등 식으로 풀어 쓰기 */
 expect('지침에 같은 것이 있는 순열 풀이 예시', system.includes('6!/(2!·2!·2!) 대신 (6×5)/(2×1) × (4×3)/(2×1) = 90'))
 expect('지침에 3개·3개 예시', system.includes('6!/(3!·3!) 대신 (6×5×4)/(3×2×1) = 20'))
