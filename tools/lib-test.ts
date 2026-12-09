@@ -437,6 +437,7 @@ import {
   aiErrorMessage,
   buildAiSystemPrompt,
   buildAiUserText,
+  isBelowQuadratic,
   kstTodayStartIso,
   splitAiTitleLine,
   stripAiMarkdown,
@@ -2635,6 +2636,13 @@ eq('AI 범위 2022: 중1-2 는 중2-2 피타고라스로 막음', courseScope('�
 eq('AI 범위 2022: 중1-2 는 중3-2 원주각으로 막음', courseScope('중1-2').avoid.includes('원주각'), true)
 eq('AI 범위 2022: 중2-2 는 중3-2 원의 성질로 막음', courseScope('중2-2').avoid.includes('원의 성질·원주각(중3-2)'), true)
 eq('AI 범위 2022: 중2-2 는 중3-1 이차방정식으로 막음', courseScope('중2-2').avoid.includes('이차방정식(중3-1)'), true)
+eq('AI 범위 2022: 중2-2 는 중3-1 제곱근·근호로 막음', courseScope('중2-2').avoid.includes('제곱근·무리수·근호(√)(중3-1)'), true)
+eq(
+  'AI 범위 2022: 중1-1~중2-2 모두 제곱근·근호로 막힘',
+  ['중1-1', '중1-2', '중2-1', '중2-2'].filter((course) => !courseScope(course).avoid.includes('제곱근·무리수·근호(√)(중3-1)')),
+  [],
+)
+eq('AI 범위 2022: 중3-1 은 제곱근·근호를 배워 막지 않음', ['근호(√)', '제곱근·무리수'].filter((word) => courseScope('중3-1').avoid.includes(word)), [])
 
 /* 🤖 AI 풀이 — 프롬프트·오류 말·하루 시작 (2026-12-07) */
 eq('AI: 모델 이름', AI_MODEL, 'claude-haiku-5-5')
@@ -2654,6 +2662,26 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 중2-2 에 피타고라스가 들어감', buildAiSystemPrompt('중2-2').includes('피타고라스 정리'), true)
   eq('AI 프롬프트: 막을 때 어느 과정·단원인지 짚기', prompt.includes('어느 과정의 어느 단원'), true)
   eq('AI 프롬프트: 막을 때 단원 예시', prompt.includes('원의 성질(원주각)'), true)
+  /* 2026-12-09 원장님 지시 — 중2-2 이하에서는 이차방정식·근호(√)를 쓰지 않는다 */
+  const noQuad = buildAiSystemPrompt('중2-2')
+  eq('AI 프롬프트: 중2-2 에 이차방정식·근호 절', noQuad.includes('[과정 — 이차방정식·근호]'), true)
+  eq(
+    'AI 프롬프트: 중2-2 는 x² 이차방정식을 세우거나 풀지 않기',
+    noQuad.includes('x²이 들어간 이차방정식(x² − 8x + 12 = 0 같은 식)을 세우거나 풀지 않는다'),
+    true,
+  )
+  eq('AI 프롬프트: 중2-2 는 인수분해·근의 공식도 금지', noQuad.includes('인수분해·근의 공식으로 이차방정식을 푸는 것도 쓰지 않는다'), true)
+  eq('AI 프롬프트: 중2-2 는 제곱근 기호(√) 금지', noQuad.includes('제곱근 기호(√)도 쓰지 않는다'), true)
+  eq('AI 프롬프트: y² = 18 을 3√2 로 바꾸지 않기', noQuad.includes('y = 3√2로 바꾸지 말고 y² = 18 그대로'), true)
+  eq('AI 프롬프트: 닮음비에서 y² 그대로 일차방정식', noQuad.includes('9x = y²(3 − x) = 18(3 − x), 27x = 54, x = 2'), true)
+  eq('AI 프롬프트: 답 내기 전 √·이차방정식 확인', noQuad.includes('√ 기호나 이차방정식(x² + … = 0)이 들어갔는지 확인'), true)
+  eq('AI 프롬프트: 초1-2 에도 이차방정식·근호 절', buildAiSystemPrompt('초1-2').includes('[과정 — 이차방정식·근호]'), true)
+  eq('AI 프롬프트: 중1-2 에도 이차방정식·근호 절', buildAiSystemPrompt('중1-2').includes('[과정 — 이차방정식·근호]'), true)
+  eq('AI 프롬프트: 중3-1 에는 이차방정식·근호 절 없음', buildAiSystemPrompt('중3-1').includes('[과정 — 이차방정식·근호]'), false)
+  eq('AI 프롬프트: 공통수학1 에는 이차방정식·근호 절 없음', buildAiSystemPrompt('공통수학1').includes('[과정 — 이차방정식·근호]'), false)
+  eq('AI 이하 판정: 중2-2 는 이하', isBelowQuadratic('중2-2'), true)
+  eq('AI 이하 판정: 중3-1 은 아님', isBelowQuadratic('중3-1'), false)
+  eq('AI 이하 판정: 모르는 과정은 중1-1 처럼 이하', isBelowQuadratic('모르는 과정'), true)
   eq('AI 프롬프트: 범위 안 대안 먼저', prompt.includes('범위 안 방법을 찾아라'), true)
   eq('AI 프롬프트: 이모지 금지', prompt.includes('이모지는 쓰지 않는다'), true)
   /* 2026-12-07 원장님 지시 — 선오공이는 반말로, 짧게 */
@@ -2817,6 +2845,13 @@ eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: ''
   /* 2026-12-09 원장님 지시 — 선생님 답변을 먼저 받은 질문은 AI 풀이를 막는다 */
   eq('AI: 서버가 answered_at 을 읽는다', serverSource.includes('answered_at') && serverSource.includes("'id,student_id,memo,image_path,curriculum,ai_answer,ai_answered_at,ai_started_at,answered_at,room_title'"), true)
   eq('AI: 서버가 답변 완료 질문을 409 answered_by_teacher 로 막는다', serverSource.includes("fail(res, 409, 'answered_by_teacher', MESSAGES.answered_by_teacher)"), true)
+  /* 2026-12-09 원장님 지시 — 서버도 중2-2 이하에서는 이차방정식·근호(√)를 쓰지 않게 */
+  eq('AI: 서버도 이차방정식·근호 절이 있다', serverSource.includes('[과정 — 이차방정식·근호]'), true)
+  eq('AI: 서버도 중2-2 이하 판정 함수', serverSource.includes('function isBelowQuadratic('), true)
+  eq('AI: 서버도 x² 이차방정식 금지', serverSource.includes('x²이 들어간 이차방정식(x² − 8x + 12 = 0 같은 식)을 세우거나 풀지 않는다'), true)
+  eq('AI: 서버도 제곱근 기호(√) 금지', serverSource.includes('제곱근 기호(√)도 쓰지 않는다'), true)
+  eq('AI: 서버도 y² 그대로 일차방정식 예시', serverSource.includes('9x = y²(3 − x) = 18(3 − x), 27x = 54, x = 2'), true)
+  eq('AI: 서버도 답 내기 전 √ 확인', serverSource.includes('√ 기호나 이차방정식(x² + … = 0)이 들어갔는지 확인'), true)
   eq('AI: 차단 안내 문구', serverSource.includes("answered_by_teacher: '선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.'"), true)
   eq('AI: 잠금에 answered_at=is.null 이 들어간다', serverSource.includes('`&answered_at=is.null`'), true)
   eq('AI: 저장도 answered_at·ai_answer 조건부 + 행 수 확인', serverSource.includes("`&answered_at=is.null` +") && serverSource.includes("`&ai_answer=is.null`") && serverSource.includes("prefer: 'return=representation'") && serverSource.includes('if (!stored)'), true)

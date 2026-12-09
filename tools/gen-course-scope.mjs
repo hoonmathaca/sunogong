@@ -34,7 +34,7 @@ if (start < 0 || end < 0) {
   console.error('api/ask-ai.ts 에서 COURSE_SCOPE 표를 찾지 못했습니다.')
   process.exit(1)
 }
-const next = `${source.slice(0, start)}const COURSE_SCOPE: Record<string, CourseScope> = {\n${rows.join('\n')}\n}${source.slice(end)}`
+const next = `${source.slice(0, start)}const COURSE_SCOPE: Record<string, CourseScope> = {\n${rows.join('\n')}${source.slice(end)}`
 
 if (next === source) {
   console.log(`서버 표가 이미 앱과 같습니다 (${COURSES.length}개 과정).`)
