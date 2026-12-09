@@ -55,7 +55,7 @@ globalThis.fetch = async (url, init = {}) => {
           type: 'text',
           text:
             '1단계: (x+1)^2을 펼치면 x^2 + 2x + 1이야. 3^4 = 81, 2^10 = 1024야.\n' +
-            '2단계: 10^-3 = 0.001이야. 화살표 ^ 표시는 그대로 둬.\n' +
+            '2단계: 10^-3 = 0.001이야. 가위바위보 6번은 (1/3)^6 = 1/3^6이야. 화살표 ^ 표시는 그대로 둬.\n' +
             '답: x^2 + 2x + 1\n스스로 확인: 3^4를 곱셈으로 풀어 봐.',
         },
       ],
@@ -91,15 +91,21 @@ const answer = String(saved?.ai_answer ?? '')
 expect('응답 성공', statusCode === 200 && payload?.ok === true, JSON.stringify(payload?.error))
 expect('지침에 팩토리얼 금지', system.includes('팩토리얼 기호(!)는 쓰지 않는다'))
 expect('지침에 확률과 통계 밖 팩토리얼 절대 금지', system.includes('「확률과 통계」 과정이 아니면 절대 쓰지 마'))
-expect('지침에 ^ 금지', system.includes('거듭제곱에 ^ 기호(3^2, x^2)를 쓰지 않는다'))
+expect('지침에 ^ 금지', system.includes('거듭제곱에 ^ 기호(3^2, x^2, (1/3)^6)를 쓰지 않는다'))
 expect('지침에 초·중등 ^ 절대 금지', system.includes('초등·중등 과정에서는 ^ 기호를 절대 쓰지 않는다'))
 expect('지침에 위첨자 글자', system.includes('⁰¹²³⁴⁵⁶⁷⁸⁹'))
+/* 2026-12-09 원장님 정석 풀이 사진 — 같은 것이 있는 순열도 중등 식으로 풀어 쓰기 */
+expect('지침에 같은 것이 있는 순열 풀이 예시', system.includes('6!/(2!·2!·2!) 대신 (6×5)/(2×1) × (4×3)/(2×1) = 90'))
+expect('지침에 3개·3개 예시', system.includes('6!/(3!·3!) 대신 (6×5×4)/(3×2×1) = 20'))
+expect('지침에 (1/3)⁶ 예시', system.includes('(1/3)^6)를 쓰지 않는다') && system.includes('확률의 분모도 3⁶처럼 쓴다'))
 expect('저장된 풀이에 ^숫자 가 없다', !/\^\s*-?\d/.test(answer), answer.slice(0, 60))
 expect('화살표처럼 쓴 ^ 는 그대로', answer.includes('화살표 ^ 표시'))
 expect('x^2 → x²', answer.includes('x²'))
 expect('(x+1)^2 → (x+1)²', answer.includes('(x+1)²'))
 expect('3^4 → 3⁴', answer.includes('3⁴'))
 expect('2^10 → 2¹⁰', answer.includes('2¹⁰'))
+expect('(1/3)^6 → (1/3)⁶', answer.includes('(1/3)⁶'))
+expect('1/3^6 → 1/3⁶', answer.includes('1/3⁶'))
 expect('10^-3 → 10⁻³', answer.includes('10⁻³'))
 expect('숫자로 푼 값은 그대로(81·1024·0.001)', answer.includes('81') && answer.includes('1024') && answer.includes('0.001'))
 expect('학생에게 돌려준 글도 같다', payload?.answer === saved?.ai_answer)
