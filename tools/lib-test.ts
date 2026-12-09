@@ -401,6 +401,8 @@ import {
   buildAiUserText,
   kstTodayStartIso,
   stripAiMarkdown,
+  superscriptExponents,
+  toSuperscript,
   trimAiAnswer,
 } from '../src/lib/aiAnswer'
 import { readFileSync } from 'node:fs'
@@ -2618,6 +2620,16 @@ eq('AI: 답변 최대 길이', AI_ANSWER_MAX, 8000)
   eq('AI 프롬프트: 보조선도 배운 개념만', prompt.includes('보조선을 그려도 고른 과정까지 배운 개념만 쓴다'), true)
   eq('AI 프롬프트: 좌표로 우회 금지', prompt.includes('좌표를 새로 잡아 푸는 방법은 쓰지 마'), true)
   eq('AI 프롬프트: 보조선은 닮은·이등변삼각형 쪽', prompt.includes('닮은 삼각형이나 이등변삼각형을 만드는 보조선을 먼저'), true)
+  /* 2026-12-09 원장님 지시 — 팩토리얼(!) 금지, 거듭제곱은 ^ 대신 위첨자 */
+  eq('AI 프롬프트: 팩토리얼 금지', prompt.includes('팩토리얼 기호(!)는 쓰지 않는다'), true)
+  eq('AI 프롬프트: 확률과 통계 아니면 팩토리얼 절대 금지', prompt.includes('「확률과 통계」 과정이 아니면 절대 쓰지 마'), true)
+  eq('AI 프롬프트: 팩토리얼은 곱셈으로 풀어 쓰기', prompt.includes('5! 대신 5×4×3×2×1'), true)
+  eq('AI 프롬프트: 거듭제곱에 ^ 금지', prompt.includes('거듭제곱에 ^ 기호(3^2, x^2)를 쓰지 않는다'), true)
+  eq('AI 프롬프트: 위첨자로 쓰기', prompt.includes('3², x², a³처럼 위첨자'), true)
+  eq('AI 프롬프트: 위첨자 글자 안내', prompt.includes('⁰¹²³⁴⁵⁶⁷⁸⁹'), true)
+  eq('AI 프롬프트: 초·중등은 ^ 절대 금지', prompt.includes('초등·중등 과정에서는 ^ 기호를 절대 쓰지 않는다'), true)
+  eq('AI 프롬프트: 초·중등은 곱셈으로 풀어 쓰기', prompt.includes('3×3, 10×10×10처럼 곱셈으로'), true)
+  eq('AI 프롬프트: 확률과 통계에서도 ^ 대신 위첨자', prompt.includes('^ 는 여기서도 쓰지 말고 위첨자로 써'), true)
   eq('AI 안내 문구', AI_DISCLAIMER, 'AI 답변은 틀릴 수 있으니 참고용으로만 쓰세요.')
 }
 eq('AI 글: 과정과 메모', buildAiUserText('중1-2', '  3번에서   막혔어요 '), '과정: 중1-2\n학생 메모: 3번에서 막혔어요\n위 문제 사진을 보고 풀어 줘.')
@@ -2636,6 +2648,20 @@ eq('AI 풀이: 별표 굵게 지움', trimAiAnswer('**답: x = 4**'), '답: x = 
 eq('AI 풀이: 별표·제목 기호 지움', stripAiMarkdown('## 1번\n**구하는 것:** x\n__밑줄__'), '1번\n구하는 것: x\n밑줄')
 eq('AI 풀이 최대 길이', trimAiAnswer('가'.repeat(10), 4), '가'.repeat(4))
 eq('AI 풀이 빈 값', trimAiAnswer(null), '')
+/* 2026-12-09 원장님 지시 — AI 가 실수로 쓴 ^ 를 위첨자로 바꾼다 */
+eq('AI 풀이: x^2 → x²', trimAiAnswer('x^2'), 'x²')
+eq('AI 풀이: 3^4 → 3⁴', trimAiAnswer('3^4'), '3⁴')
+eq('AI 풀이: (x+1)^2 → (x+1)²', trimAiAnswer('(x+1)^2'), '(x+1)²')
+eq('AI 풀이: 2^10 → 2¹⁰', trimAiAnswer('2^10'), '2¹⁰')
+eq('AI 풀이: 대괄호 뒤 ^', trimAiAnswer('[3]^2'), '[3]²')
+eq('AI 풀이: 한글 뒤 ^', trimAiAnswer('넓이^2'), '넓이²')
+eq('AI 풀이: 문장 속 ^ 도 바꿈', trimAiAnswer('가로가 x^2이면 3^2을 더해.'), '가로가 x²이면 3²을 더해.')
+eq('AI 풀이: 음수 지수', trimAiAnswer('10^-3'), '10⁻³')
+eq('AI 풀이: 식 앞의 ^ 는 그대로', trimAiAnswer('^ 2부터 시작'), '^ 2부터 시작')
+eq('AI 풀이: ^ 뒤에 숫자가 없으면 그대로', trimAiAnswer('화살표 ^ 표시'), '화살표 ^ 표시')
+eq('AI 풀이: ^ 를 여럿 바꿈', trimAiAnswer('x^2 + y^3 = z^10'), 'x² + y³ = z¹⁰')
+eq('AI 풀이: 위첨자 함수', superscriptExponents('a^2b^3'), 'a²b³')
+eq('AI 풀이: 위첨자 숫자', toSuperscript('2049'), '²⁰⁴⁹')
 
 /* 서버 함수(api/ask-ai.ts)는 다른 모듈을 import 하지 못해 과정 목록을 따로 갖고 있다 —
  * 앱 쪽 과정 목록과 어긋나면 AI 가 다른 과정으로 풀게 되므로 여기서 대조한다. */
@@ -2675,6 +2701,12 @@ eq('AI 풀이 빈 값', trimAiAnswer(null), '')
   eq('AI: 서버도 2~3단계', serverSource.includes('2~3단계만'), true)
   eq('AI 프롬프트: 끝까지 쓰고 끊지 않기', buildAiSystemPrompt('중1-2').includes('문장을 중간에 끊지 않는다'), true)
   eq('AI: 서버도 보조선 지침', serverSource.includes('보조선을 그어 풀어도 된다') && serverSource.includes('먼저 한 줄로 밝힌 뒤'), true)
+  /* 2026-12-09 원장님 지시 — 서버도 팩토리얼·^ 금지 + ^ 를 위첨자로 바꿔 저장 */
+  eq('AI: 서버도 팩토리얼 금지', serverSource.includes('팩토리얼 기호(!)는 쓰지 않는다'), true)
+  eq('AI: 서버도 거듭제곱 ^ 금지', serverSource.includes('거듭제곱에 ^ 기호(3^2, x^2)를 쓰지 않는다'), true)
+  eq('AI: 서버도 초·중등 ^ 절대 금지', serverSource.includes('초등·중등 과정에서는 ^ 기호를 절대 쓰지 않는다'), true)
+  eq('AI: 서버 풀이도 ^ 를 위첨자로 바꾼다', serverSource.includes('function superscriptExponents(') && serverSource.includes("'⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'"), true)
+  eq('AI: 서버 다듬기가 위첨자 변환을 거친다', /superscriptExponents\(\s*\n?\s*\(answer/.test(serverSource), true)
   /* 두 프롬프트는 글자까지 같아야 한다 — 서버는 앱 모듈을 import 하지 못해 따로 적는다 */
   {
     const grab = (source: string) => {

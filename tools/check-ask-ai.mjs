@@ -104,7 +104,7 @@ const expect = (name, ok, detail = '') => {
     second.messages[1].content === '1단계: 대각선 AC를 긋고, AC와 EF가 만나는 점을 G라고 합',
     String(second.messages[1].content).slice(0, 30),
   )
-  expect('max_tokens 는 4,096', second.max_tokens === 4096, String(second.max_tokens))
+  expect('max_tokens 는 8,192', second.max_tokens === 8192, String(second.max_tokens))
   expect('응답 성공', out.payload?.ok === true, JSON.stringify(out.payload?.error))
   expect(
     '이어 붙인 글이 저장된다',

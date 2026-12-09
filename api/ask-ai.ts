@@ -215,6 +215,13 @@ function buildAiSystemPrompt(course: string): string {
     '8. 한국어로 쓴다. 이모지는 쓰지 않는다. 별표(**)같은 마크다운 기호나 표도 쓰지 않는다. 단계 이름은 "1단계:"처럼 글자로만 쓴다.',
     '9. 초등 과정이면 x 같은 문자 대신 □로 써서 설명한다. 학생이 쓴 문자를 그대로 쓰지 않는다.',
     '10. 답과 "스스로 확인:"까지 반드시 다 쓰고, 문장을 중간에 끊지 않는다.',
+    '',
+    '[기호 — 팩토리얼·거듭제곱]',
+    '· 팩토리얼 기호(!)는 쓰지 않는다. 5!, n! 같은 표기는 금지야. 「확률과 통계」 과정이 아니면 절대 쓰지 마.',
+    '· 순열·조합·경우의 수는 ! 대신 곱셈으로 풀어 쓴다. 예) 5! 대신 5×4×3×2×1, 5P2 대신 5×4.',
+    '· 거듭제곱에 ^ 기호(3^2, x^2)를 쓰지 않는다. 3², x², a³처럼 위첨자(⁰¹²³⁴⁵⁶⁷⁸⁹)로 써라.',
+    '· 초등·중등 과정에서는 ^ 기호를 절대 쓰지 않는다. 간단한 수는 3×3, 10×10×10처럼 곱셈으로 풀어 써도 돼.',
+    '· 「확률과 통계」에서 팩토리얼이 꼭 필요하면 5!처럼 써도 되지만, ^ 는 여기서도 쓰지 말고 위첨자로 써.',
   ].join('\n')
 }
 
@@ -233,14 +240,38 @@ function kstTodayStartIso(now: number): string {
   return new Date(start).toISOString()
 }
 
-/** 풀이 글 다듬기 — 앞뒤 공백 제거, 별표 마크다운 제거, 최대 길이 자르기 (저장 전) */
+/** 위첨자 글자 — AI 가 쓴 거듭제곱 기호를 위첨자로 바꿀 때 쓴다 (앱 쪽 src/lib/aiAnswer.ts 와 같은 규칙) */
+const SUPERSCRIPT_DIGITS = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹']
+
+/** 숫자 글자를 위첨자로 바꿉니다 (2 → ², 10 → ¹⁰, -3 → ⁻³) */
+function toSuperscript(digits: string): string {
+  return digits
+    .split('')
+    .map((ch) => {
+      if (ch === '-') return '⁻'
+      const index = ch.charCodeAt(0) - 48
+      return index >= 0 && index <= 9 ? SUPERSCRIPT_DIGITS[index] : ch
+    })
+    .join('')
+}
+
+/**
+ * 거듭제곱 기호(^)를 위첨자로 바꿉니다 — AI 가 실수로 x^2, 3^4 를 써도 아이 화면에 ^ 가 보이지 않게.
+ * 앞에 영문자·숫자·닫는 괄호·한글이 올 때만 바꿉니다 (화살표처럼 다른 뜻으로 쓴 ^ 는 건드리지 않습니다).
+ */
+function superscriptExponents(text: string): string {
+  return text.replace(/([A-Za-z0-9)\]}가-힣])\^(-?\d+)/g, (_match, head: string, digits: string) => head + toSuperscript(digits))
+}
+
+/** 풀이 글 다듬기 — 앞뒤 공백 제거, 별표 마크다운 제거, ^ 를 위첨자로, 최대 길이 자르기 (저장 전) */
 function trimAiAnswer(answer: string | null | undefined, max: number = ANSWER_MAX): string {
-  const text = (answer ?? '')
-    .replace(/\r\n/g, '\n')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/__(.+?)__/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .trim()
+  const text = superscriptExponents(
+    (answer ?? '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/__(.+?)__/g, '$1')
+      .replace(/^#{1,6}\s+/gm, ''),
+  ).trim()
   return text.length > max ? text.slice(0, max) : text
 }
 
