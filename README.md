@@ -1906,5 +1906,46 @@ AI 가 지침을 어기고 `x^2` 처럼 써도 저장 전에 위첨자로 바꾼
 
 ### 43-6. 알아 둘 것
 - **이미 제목이 있는 질문**은 AI 가 덮어쓰지 않는다(원장님이 다듬은 제목 보호). **제목이 없는 응답**(모델이 첫 줄을 안 쓴 경우)은 지금처럼 날짜·메모 폴백을 쓴다.
-- 드물게 **선생님이 먼저 답한 질문에 학생이 나중에 AI 풀이를 받으면** 제목이 자동으로 생겨, 그 답변을 다시 열 때 공개 스위치가 「가려요」로 열린다(제목이 있는 미공개 답변 = 가려 둔 답변으로 보는 기존 규칙). 화면에 「학생 화면에서 가려요」가 그대로 보이니 필요하면 켜면 된다.
+- 드물게 **선생님이 먼저 답한 질문에 학생이 나중에 AI 풀이를 받으면** 제목이 자동으로 생겨, 그 답변을 다시 열 때 공개 스위치가 「가려요」로 열린다(제목이 있는 미공개 답변 = 가려 둔 답변으로 보는 기존 규칙). 화면에 「학생 화면에서 가려요」가 그대로 보이니 필요하면 켜면 된다. — **2026-12-09 절 44 부터는 선생님 답변이 달린 질문에 AI 풀이를 새로 받을 수 없어 이 경우가 생기지 않는다**(이미 받아 둔 12건만 해당).
 - 훈출(`hoonmath-app`)의 AI 풀이는 별도 저장소·별도 프롬프트라 이번에도 손대지 않았다. 같은 제목 지침이 필요하면 세컨폰 피클 쪽에 넘긴다.
+
+## 44. 🚫 선생님 답변을 먼저 받은 질문은 AI 풀이를 막는다 (2026-12-09)
+
+### 44-1. 배경
+원장님 지시(2026-12-09 19:38): **"선생님답변을 먼저 받은건 ai답변을 못받게 막아"**.
+선생님이 답변을 단 질문에도 학생 화면에 「🤖 AI에게 물어보기」 버튼이 남아 있어, 답변을 받은 뒤에도 AI 풀이를 또 받을 수 있었다. 운영 DB 는 질문 **32건 모두 답변 완료**이고 그중 **12건은 선생님 답변과 AI 풀이가 함께** 있다. **기존 데이터(풀이·제목·공개)는 한 건도 건드리지 않고, 앞으로 답변 완료된 질문에만** 막는다.
+
+### 44-2. 어느 시점에 막히나 — 네 겹
+1. **화면** — `canRequestAiAnswer(question)`(=`!isAnswered`)이 false 면 `AiAnswerBlock` 이 버튼 영역을 아예 그리지 않는다(`return null`). 서버 호출도 나가지 않는다. **이미 받아 둔 AI 풀이는 그대로 보여 준다**.
+2. **요청** — `readQuestion` 뒤 `question.answered_at` 이 있으면 **409 `answered_by_teacher`**, 메시지 「선생님이 이미 답변을 달았어요. AI 풀이는 필요 없어요.」. Claude 호출도 잠금도 없다.
+3. **잠금** — `claimQuestion` 쿼리에 `&answered_at=is.null` 을 더해, 읽은 뒤 답변이 달렸으면 잠금 자체를 못 잡는다. 잠금을 못 잡았을 때 다시 읽어 `answered_at` 이 있으면 같은 409(없으면 지금처럼 `busy`).
+4. **저장** — `saveAnswer` 를 조건부 PATCH 로 바꿨다: `&answered_at=is.null&ai_answer=is.null` + `prefer: 'return=representation'`. **0행**이면 풀이를 만드는 사이 선생님이 답한 것이므로 **AI 풀이를 저장하지 않고** 잠금을 풀고 409 `answered_by_teacher` 로 응답한다.
+
+**캐시 응답은 답변 검사보다 앞에 둔다** — 이미 `ai_answer` 가 있는 질문은 답변이 있어도 200 `cached: true` 로 저장된 풀이를 그대로 돌려준다(기존 12건 보존).
+
+### 44-3. 바뀐 파일
+- `api/ask-ai.ts` — `QUESTION_FIELDS`·`QuestionRow` 에 `answered_at` 추가, 409 분기(요청·잠금 경합), `claimQuestion`·`saveAnswer` 조건, `MESSAGES.answered_by_teacher`, 저장 0행 처리(잠금 해제).
+- `src/lib/questionBoard.ts` — `canRequestAiAnswer(question)`.
+- `src/student/AiAnswerBlock.tsx` — 답변 완료 + AI 풀이 없음이면 버튼 영역을 렌더하지 않는다(`JSX.Element | null`).
+- `src/lib/aiAnswer.ts`·`src/lib/questions.ts` — `answered_by_teacher` 문구 매핑. `aiErrorMessage` 에서 **status 409 보다 먼저** 검사해야 「만들고 있어요」로 잘못 읽히지 않는다.
+- `tools/check-ask-ai.mjs` — 시나리오 5~9 추가, `tools/check-ai-answered-block.mjs` — 실서비스 검증 스크립트(새로 추가).
+
+### 44-4. 검증 (2026-12-09, 커밋 `2b4c6ca` · Vercel `success`)
+- `tsc -b --noEmit` · `vite build` 통과. 단위 **1,068건**(**14건** 추가: AI 요청 조건 5 · 오류 문구 2 · 서버 소스 7), `tools/check-ask-ai.mjs` **48건**(24 → 48: 답변 완료 차단·캐시 보존·잠금 경합·쿼리 조건·저장 직전 답변), `tools/check-ai-symbols.mjs` 27건, `ssr-smoke` 370건 통과.
+- **실서비스**(`https://sunogong.vercel.app`)에 임시 학생(`zzAI차단검증`)과 질문 3개를 만들어 확인했다.
+
+| 질문 상태 | `POST /api/ask-ai` | DB 결과 |
+|---|---|---|
+| 선생님 답변 완료 (AI 풀이 없음) | **409 `answered_by_teacher`** | `ai_answer` null · `ai_started_at` null · 답변 시각 그대로 |
+| 선생님 답변 + 이미 받은 AI 풀이(기존 12건 모양) | **200 `cached: true`** | 예전 `ai_answer` 그대로 · 답변·풀이 시각 그대로 |
+| 답변 대기 | **200** · 제목 「평행선과 선분의 비」 · 370자 | `ai_answer` 저장 · `answered_at` null 유지 · `room_title` 저장 · `room_published` false |
+
+- **화면(360px)**: 답변 완료 카드에는 「AI에게 물어보기」 버튼이 **0개**(AI 풀이 칸도 없음), 답변 대기 카드에는 **1개**. 화면에서 직접 물어보면 풀이가 뜨고 그 카드의 버튼이 사라진다. 스크린샷: `downloads/sunogong-ai-answered-block-360.png`(답변 완료·답변 대기 비교), `downloads/sunogong-ai-answered-block-360-after.png`(풀이를 받은 뒤).
+- 검증 데이터는 모두 지웠다 — **학생 59명·질문 32건 그대로**, 임시 학생 0명, Storage 사진도 삭제.
+- **기존 12건 보존 확인**: 32건 중 답변+AI 풀이 12 · 답변만 20 · AI 만 0 · 둘 다 없음 0 으로 그대로이고, 잠금(`ai_started_at`)이 남은 질문 0건, `ai_answer` 가 있는데 `ai_answered_at` 이 없는 질문 0건이다.
+
+### 44-5. 알아 둘 것
+- 저장 0행은 두 경우(선생님이 답함 / 다른 창이 먼저 저장함) 모두 `answered_by_teacher` 로 응답한다. 다른 창이 먼저 저장한 경우에도 그 창이 만든 풀이가 이미 DB 에 있으니 학생이 새로 볼 것은 없다.
+- **이미 받아 둔 AI 풀이는 지우지 않는다**(기존 12건). 선생님 답변 뒤에 AI 풀이를 지우는 것은 이번 지시 범위 밖이라 손대지 않았다.
+- 관리자 「✅ AI 답변으로 완료」는 원래 `answered_at` 이 빈 질문만 대상이라 영향이 없다.
+- 훈출(`hoonmath-app`)의 AI 풀이는 별도 저장소·별도 서버 함수라 이번에도 손대지 않았다. 같은 규칙이 필요하면 세컨폰 피클 쪽에 넘긴다.
