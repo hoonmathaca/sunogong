@@ -67,9 +67,14 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      // 이미 열려 있는 선오공 창이 있으면 그 창을 쓰고, 관리자 화면으로 옮긴다
+      // 이미 열려 있는 선오공 창이 있으면 그 창을 쓰고, 앱이 스스로 이동하게 알려 준다
       for (const client of clientList) {
         if (client.url.startsWith(self.location.origin)) {
+          try {
+            client.postMessage({ type: 'sunogong:navigate', url: target })
+          } catch (error) {
+            /* 메시지를 못 보내도 아래 navigate·focus 는 시도한다 */
+          }
           if ('navigate' in client) {
             try {
               await client.navigate(target)
