@@ -300,8 +300,9 @@ export function courseScope(course: string | null | undefined): CourseScope {
 
 /** 화면 안내 문구 */
 export const COURSE_PICK_LABEL = '어떤 과정 문제인가요?'
-export const COURSE_PICK_HINT =
-  '지난번에 고른 과정을 눌러 두었어요. 다르면 바꿔 주세요. 고르지 않으면 「선택한 과정이 없습니다」로 올라가요.'
+export const COURSE_PICK_HINT = '지난번에 고른 과정이 눌려 있어요. 다르면 바꿔 주세요.'
+export const COURSE_NONE_HINT = '고르지 않으면 「선택한 과정이 없습니다」로 올라가요.'
+export const COURSE_CLEAR_HINT = '눌러 둔 칩을 한 번 더 누르면 선택을 풀어요.'
 export const COURSE_AUTO_PICK = '학년에 맞는 과정 자동 선택'
 export const COURSE_NONE_CHIP = '선택 안 함'
 /** 과정을 고르지 않은 질문 카드에 보여 줄 회색 칩 (2026-12-09 원장님 지시) */

@@ -89,13 +89,37 @@ const photo = readFileSync(new URL('./fixtures/cur-pyth-m2-2.png', import.meta.u
 const questionIds = []
 let browser
 
-async function postQuestion(page, memo) {
+/** 코드로 학생 화면 들어가기 (새로 연 뒤에는 코드 화면부터 시작한다) */
+async function login(page) {
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(800)
+  if ((await page.locator('[data-notice-entry="true"]').count()) === 0) {
+    for (const digit of String(code)) {
+      await page.getByRole('button', { name: digit, exact: true }).click()
+    }
+    await page.getByRole('button', { name: '확인', exact: true }).click()
+    await page.waitForTimeout(2200)
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const skip = page.getByRole('button', { name: '건너뛰기' }).first()
+    if (!(await skip.isVisible().catch(() => false))) break
+    await skip.click()
+    await page.waitForTimeout(600)
+  }
+  await page.waitForTimeout(600)
+}
+
+async function postQuestion(page, memo, course = '') {
   await page.locator('input[type=file]').first().setInputFiles({
     name: '검증문제.png',
     mimeType: 'image/png',
     buffer: photo,
   })
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(1400)
+  if (course) {
+    await page.locator(`[data-course-chip="${course}"]`).first().click()
+    await page.waitForTimeout(300)
+  }
   if (memo) await page.locator('input[placeholder="예) 3번 문제에서 막혔어요"]').fill(memo)
   await page.getByRole('button', { name: '질문 올리기' }).click()
   const posted = await waitFor(async () => (await page.getByText('✅ 질문을 올렸어요!').count()) > 0, { timeout: 40000 })
@@ -133,19 +157,7 @@ try {
       'Mozilla/5.0 (Linux; Android 14; SM-P613) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   })
   const page = await context.newPage()
-  await page.goto(`${base}/`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(700)
-  for (const digit of String(code)) {
-    await page.getByRole('button', { name: digit, exact: true }).click()
-  }
-  await page.getByRole('button', { name: '확인', exact: true }).click()
-  await page.waitForTimeout(2000)
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const skip = page.getByRole('button', { name: '건너뛰기' }).first()
-    if (!(await skip.isVisible().catch(() => false))) break
-    await skip.click()
-    await page.waitForTimeout(600)
-  }
+  await login(page)
 
   const popup = page.locator('[data-notice-modal="popup"]')
   const shown = await waitFor(async () => ((await popup.count()) > 0 ? popup : null), { timeout: 20000 })
@@ -166,9 +178,10 @@ try {
   const after = await page.evaluate((key) => window.localStorage.getItem(key), seenKey)
   check('공지: 본 공지로 기기에 남는다', typeof after === 'string' && after.includes(notice.id), String(after))
 
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(2500)
+  await login(page)
+  await page.waitForTimeout(1500)
   check('공지: 다시 열면 같은 공지 팝업이 또 뜨지 않는다', (await page.locator('[data-notice-modal="popup"]').count()) === 0)
+  await page.screenshot({ path: `${shotDir}/sunogong-notice-home-360.png`, fullPage: true })
 
   const entry = page.locator('[data-notice-entry="true"]').first()
   check('공지: 홈에 「📢 공지」 버튼', (await entry.count()) > 0)
@@ -230,8 +243,6 @@ try {
   await page.screenshot({ path: `${shotDir}/sunogong-course-none-card-360.png`, fullPage: true })
 
   /* 과정을 고르고 한 건 더 — 기기에 남는지 */
-  await page.getByRole('button', { name: '하나 더 질문하기' }).click()
-  await page.waitForTimeout(400)
   await picker.locator('[data-course-chip="초1-1"]').first().click()
   await page.waitForTimeout(300)
   const savedCourse = await page.evaluate(
@@ -243,8 +254,7 @@ try {
   check('과정: 고른 과정이 저장된다', secondRow.curriculum === '초1-1', String(secondRow.curriculum))
 
   /* 다시 열면 기기 저장값이 먼저 눌러져 있다 */
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(2200)
+  await login(page)
   await page.getByRole('button', { name: /선오공에게 질문하기/ }).first().click()
   await page.waitForTimeout(1200)
   await picker.waitFor({ timeout: 10000 })
@@ -264,8 +274,7 @@ try {
   )
   questionIds.push(latest.id)
   await page.evaluate((key) => window.localStorage.removeItem(key), `sunogong:last-course:${student.id}`)
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(2200)
+  await login(page)
   await page.getByRole('button', { name: /선오공에게 질문하기/ }).first().click()
   await page.waitForTimeout(1400)
   await picker.waitFor({ timeout: 10000 })

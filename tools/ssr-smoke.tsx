@@ -1241,7 +1241,7 @@ const noticeChecks: [string, boolean][] = [
   ['공지: 팝업은 가장 최근 안 본 공지', noticePopupHtml.includes('data-notice-popup="notice-1"')],
   ['공지: 팝업에 더 있음 안내', noticePopupHtml.includes('안 본 공지가 하나 더 있어요')],
   ['공지: 모달마다 새 공지 알림 토글', noticePopupHtml.includes('새 공지 알림 받기') && noticeListHtml.includes('새 공지 알림 받기')],
-  ['공지: 공지함 제목·목록', noticeListHtml.includes('📢 선오공 공지') && noticeListHtml.includes('data-notice-row="notice-0"')],
+  ['공지: 공지함 제목·목록', noticeListHtml.includes('선오공 공지') && noticeListHtml.includes('data-notice-row="notice-0"')],
   ['공지: 공지함은 안 본 공지에 새 공지 표시', noticeListHtml.includes('data-notice-unseen="true"') && noticeListHtml.includes('새 공지')],
   ['공지: 확인 버튼', noticePopupHtml.includes('확인') && noticeListHtml.includes('확인')],
   ['공지: 홈에 공지 버튼', homeHtml.includes('data-notice-entry="true"')],
@@ -1311,15 +1311,23 @@ for (const [name, ok] of ballChecks) {
 
 /* 「오늘의 한줄」 — 코드 입력 화면 아래에 명언 카드가 한 줄로 나오는지 */
 const entryHtml = rendered['CodeEntryScreen'] ?? ''
-const shownQuote = QUOTES.find((q) => entryHtml.includes(q.text))
+/* 명언에 ' " 같은 글자가 있으면 화면에는 &#x27; 로 나온다 — 글자를 되돌려 비교한다 */
+const entryText = entryHtml
+  .replace(/&#x27;/g, "'")
+  .replace(/&#39;/g, "'")
+  .replace(/&quot;/g, '"')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&amp;/g, '&')
+const shownQuote = QUOTES.find((q) => entryText.includes(q.text))
 const quoteChecks: [string, boolean][] = [
   ['한줄: 로그인 화면에 오늘의 한줄 카드', entryHtml.includes('오늘의 한줄')],
   ['한줄: 예전 이름(오늘의 명언)은 없음', !entryHtml.includes('오늘의 명언')],
   ['한줄: 누르면 바뀐다는 안내 없음', !entryHtml.includes('눌러서 바꾸기') && !entryHtml.includes('누르면 다른')],
   ['한줄: 124개 중 한 개의 문구가 실제로 나옴', Boolean(shownQuote)],
-  ['한줄: 그 명언의 출처도 함께 나옴', Boolean(shownQuote) && entryHtml.includes(shownQuote!.source)],
+  ['한줄: 그 명언의 출처도 함께 나옴', Boolean(shownQuote) && entryText.includes(shownQuote!.source)],
   ['한줄: 카드는 누를 수 없는 일반 카드(버튼 아님)', entryHtml.includes('data-quote-card') && !/<button[^>]*data-quote-card/.test(entryHtml) && !/data-quote-card[^>]*<button/.test(entryHtml)],
-  ['한줄: 화면에는 한 번에 한 개만', QUOTES.filter((q) => entryHtml.includes(q.text)).length === 1],
+  ['한줄: 화면에는 한 번에 한 개만', QUOTES.filter((q) => entryText.includes(q.text)).length === 1],
 ]
 for (const [name, ok] of quoteChecks) {
   if (!ok) failed += 1

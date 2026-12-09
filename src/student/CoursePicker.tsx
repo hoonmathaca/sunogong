@@ -3,9 +3,10 @@ import {
   COURSE_AUTO_PICK,
   COURSE_GROUPS,
   COURSE_NONE_CHIP,
+  COURSE_CLEAR_HINT,
+  COURSE_NONE_HINT,
   COURSE_PICK_HINT,
   COURSE_PICK_LABEL,
-  NO_COURSE_LABEL,
   courseGroupOf,
   type CourseGroupKey,
 } from '../lib/curriculum'
@@ -126,10 +127,10 @@ export function CoursePicker({
       <p className="mt-2 text-[10.5px] font-semibold leading-snug text-navy/45">
         {COURSE_PICK_HINT}
         {selected ? (
-          <span className="mt-0.5 block text-navy/40">눌러 둔 칩을 한 번 더 누르면 선택을 풀어요.</span>
+          <span className="mt-0.5 block text-navy/40">{COURSE_CLEAR_HINT}</span>
         ) : (
           <span data-course-none-hint="true" className="mt-0.5 block text-navy/40">
-            {NO_COURSE_LABEL}
+            {COURSE_NONE_HINT}
           </span>
         )}
       </p>

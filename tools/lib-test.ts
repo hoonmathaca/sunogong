@@ -2994,7 +2994,7 @@ eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: ''
   const pickerSource = readFileSync('src/student/CoursePicker.tsx', 'utf8')
   eq(
     '이어받기: 과정 고르기에 안내·선택 안 함',
-    pickerSource.includes('COURSE_PICK_HINT') && pickerSource.includes('COURSE_NONE_CHIP') && pickerSource.includes('data-course-auto'),
+    pickerSource.includes('COURSE_PICK_HINT') && pickerSource.includes('COURSE_NONE_CHIP') && pickerSource.includes('COURSE_NONE_HINT') && pickerSource.includes('data-course-auto'),
     true,
   )
   const askServer = readFileSync('api/ask-ai.ts', 'utf8')

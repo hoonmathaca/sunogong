@@ -41,7 +41,7 @@ export const NOTICE_SEEN_PREFIX = 'sunogong:notice:seen:'
 
 /* 화면 문구 */
 export const NOTICE_HOME_BUTTON = '📢 공지'
-export const NOTICE_BOARD_TITLE = '📢 선오공 공지'
+export const NOTICE_BOARD_TITLE = '선오공 공지'
 export const NOTICE_BOARD_SUBTITLE = '선생님이 보낸 소식'
 export const NOTICE_EMPTY_TITLE = '아직 공지가 없어요.'
 export const NOTICE_EMPTY_HINT = '선생님이 새 소식을 보내면 여기에 보여요.'
