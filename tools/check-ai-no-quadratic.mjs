@@ -101,7 +101,7 @@ async function run(questionPatch) {
   expect('중2-2: 제곱근 기호(√) 금지', out.system.includes('제곱근 기호(√)도 쓰지 않는다'))
   expect('중2-2: y² = 18 을 3√2 로 바꾸지 않기', out.system.includes('y = 3√2로 바꾸지 않고 y² = 18 그대로'))
   expect('중2-2: y² 그대로 일차방정식 예시', out.system.includes('9x = y²(3 − x) = 18(3 − x) → 27x = 54 → x = 2'))
-  expect('중2-2: 답 내기 전 √·이차방정식 확인', out.system.includes('√나 이차방정식(x² + … = 0)이 들어갔는지 보고'))
+  expect('중2-2: 답 내기 전 √·이차방정식 확인', out.system.includes('풀이에 √나 이차방정식(x² + … = 0)이 들어갔는지 확인해서'))
   expect('중2-2: 안 되는 것에 제곱근·근호', out.system.includes('제곱근·무리수·근호(√)(중3-1)'))
   expect('중2-2: 배운 범위에 닮음이 있다', out.system.includes('도형의 닮음'))
   expect('중2-2: 풀이는 그대로 저장', out.saved?.ai_answer === CLEAN_ANSWER.replace('제목: 닮음비\n\n', ''), (out.saved?.ai_answer ?? '').slice(0, 30))
