@@ -125,11 +125,13 @@ export function CoursePicker({
       ) : null}
 
       <p className="mt-2 text-[10.5px] font-semibold leading-snug text-navy/45">
-        {COURSE_PICK_HINT}
         {selected ? (
-          <span className="mt-0.5 block text-navy/40">{COURSE_CLEAR_HINT}</span>
+          <>
+            {COURSE_PICK_HINT}
+            <span className="mt-0.5 block text-navy/40">{COURSE_CLEAR_HINT}</span>
+          </>
         ) : (
-          <span data-course-none-hint="true" className="mt-0.5 block text-navy/40">
+          <span data-course-none-hint="true" className="block text-navy/40">
             {COURSE_NONE_HINT}
           </span>
         )}
