@@ -33,6 +33,8 @@ interface StudentHomeScreenProps {
   onQuestions: () => void
   /** '친구들의 질문방' 화면 열기 (2026-12-02) */
   onQuestionRoom?: () => void
+  /** '훈수학개념보기' 화면 열기 (2026-12-28) */
+  onConceptVideos?: () => void
   /** 친구들에게 공개된 질문 수 (질문방 카드 배지) */
   roomCount?: number
   /** 아직 열지 않은 답변 수 (배지) */
@@ -70,6 +72,7 @@ export function StudentHomeScreen({
   onExit,
   onQuestions,
   onQuestionRoom,
+  onConceptVideos,
   roomCount = 0,
   unreadAnswers = 0,
   unreadAnswer = null,
@@ -460,6 +463,30 @@ export function StudentHomeScreen({
             </p>
           </section>
         ) : null}
+
+        {/* 훈수학개념보기 — 학년·학기·단원별 개념 영상 (2026-12-28) */}
+        <button
+          type="button"
+          onClick={onConceptVideos}
+          data-concept-entry="true"
+          className="mt-4 flex w-full items-center gap-3 rounded-3xl border border-[#0E7C66]/15 bg-[#EFFAF6] px-4 py-3.5 text-left shadow-card transition active:scale-[0.99]"
+        >
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[20px] shadow-sm"
+            aria-hidden="true"
+          >
+            📺
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="font-round text-[15px] font-extrabold text-[#0B6B58]">훈수학개념보기</span>
+            <span className="mt-0.5 block text-[11.5px] font-semibold text-[#0B6B58]/65">
+              학년·단원별 개념 영상을 바로 볼 수 있어요
+            </span>
+          </span>
+          <span className="shrink-0 text-[20px] leading-none text-[#0E7C66]/40" aria-hidden="true">
+            ›
+          </span>
+        </button>
 
         {/* 친구들의 질문방 — 선생님이 제목을 붙여 공개한 설명을 찾아본다 (2026-12-02) */}
         <button

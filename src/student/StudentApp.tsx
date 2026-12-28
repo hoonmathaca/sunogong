@@ -8,6 +8,7 @@ import { isAcademySessionActive } from '../lib/session'
 import type { AutoEndResult, FinishResult, Student, StudyQuestion, StudySession } from '../lib/types'
 import { ChooseStudentScreen } from './ChooseStudentScreen'
 import { CodeEntryScreen } from './CodeEntryScreen'
+import { ConceptVideoScreen } from './ConceptVideoScreen'
 import { NoticeModal, useNotices } from './NoticePopup'
 import { PendingProblemsModal } from './PendingProblemsModal'
 import { QuestionBoardScreen } from './QuestionBoardScreen'
@@ -18,7 +19,7 @@ import { TimerScreen } from './TimerScreen'
 import { usePendingProblems } from './usePendingProblems'
 import type { DiscardReason, FinishReason } from './useStudyTimer'
 
-type Phase = 'code' | 'choose' | 'home' | 'timer' | 'result' | 'questions' | 'room'
+type Phase = 'code' | 'choose' | 'home' | 'timer' | 'result' | 'questions' | 'room' | 'concepts'
 
 const STORAGE_KEY = 'sunogong.current-student'
 
@@ -262,7 +263,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
         setPhase('code')
         return
       }
-      if (phase === 'questions' || phase === 'result' || phase === 'room') {
+      if (phase === 'questions' || phase === 'result' || phase === 'room' || phase === 'concepts') {
         setPhase('home')
         return
       }
@@ -392,6 +393,7 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           unreadAnswers={unreadAnswers}
           roomCount={roomCount}
           onQuestionRoom={() => setPhase('room')}
+          onConceptVideos={() => setPhase('concepts')}
           unreadAnswer={unreadAnswerList[0] ?? null}
           onOpenAnswer={openAnswer}
           onConfirmAnswer={confirmAnswers}
@@ -416,6 +418,10 @@ export function StudentApp({ onAdmin }: StudentAppProps): JSX.Element {
           }}
           onUnreadChange={handleUnreadChange}
         />
+      ) : null}
+
+      {phase === 'concepts' && student ? (
+        <ConceptVideoScreen student={student} onBack={() => setPhase('home')} />
       ) : null}
 
       {phase === 'room' && student ? (
