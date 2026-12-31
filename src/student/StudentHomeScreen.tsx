@@ -33,7 +33,7 @@ interface StudentHomeScreenProps {
   onQuestions: () => void
   /** '친구들의 질문방' 화면 열기 (2026-12-02) */
   onQuestionRoom?: () => void
-  /** '훈수학개념보기' 화면 열기 (2026-12-28) */
+  /** '훈개' 화면 열기 (2026-12-28) */
   onConceptVideos?: () => void
   /** 친구들에게 공개된 질문 수 (질문방 카드 배지) */
   roomCount?: number
@@ -464,7 +464,7 @@ export function StudentHomeScreen({
           </section>
         ) : null}
 
-        {/* 훈수학개념보기 — 학년·학기·단원별 개념 영상 (2026-12-28) */}
+        {/* 훈개 — 학년·학기·단원별 개념 영상 (2026-12-28) */}
         <button
           type="button"
           onClick={onConceptVideos}
@@ -478,7 +478,7 @@ export function StudentHomeScreen({
             📺
           </span>
           <span className="min-w-0 flex-1">
-            <span className="font-round text-[15px] font-extrabold text-[#0B6B58]">훈수학개념보기</span>
+            <span className="font-round text-[15px] font-extrabold text-[#0B6B58]">훈개</span>
             <span className="mt-0.5 block text-[11.5px] font-semibold text-[#0B6B58]/65">
               학년·단원별 개념 영상을 바로 볼 수 있어요
             </span>

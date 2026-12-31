@@ -25,7 +25,7 @@ interface ConceptVideoScreenProps {
 }
 
 /**
- * 「훈수학개념보기」 — 학년 → 학기 → 단원을 골라 개념 영상(Cloudflare R2 MP4)을 보는 화면 (2026-12-28).
+ * 「훈개」 — 학년 → 학기 → 단원을 골라 개념 영상(Cloudflare R2 MP4)을 보는 화면 (2026-12-28).
  *
  * · 영상은 HTML5 <video> 로 R2 MP4 를 바로 재생한다 (유튜브 임베드 없음).
  * · 영상을 누르면 전체화면으로 커지고, 전체화면에서 다시 누르면 일시정지 / 이어서 재생.
@@ -282,7 +282,7 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
           <Mascot variant="face" className="h-9 w-9" />
           <div className="min-w-0 flex-1">
             <h1 className="font-round text-[19px] font-extrabold leading-none text-navy lg:text-[21px]">
-              훈수학개념보기
+              훈개
             </h1>
             <p className="mt-1 truncate text-[11px] font-semibold text-navy/45">
               {student.name} · 학년과 단원을 골라 개념 영상을 봐요
