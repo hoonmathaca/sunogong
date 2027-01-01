@@ -446,6 +446,13 @@ import {
   trimAiAnswer,
 } from '../src/lib/aiAnswer'
 import { readFileSync } from 'node:fs'
+import {
+  CONCEPT_CHAPTERS_ENDPOINT,
+  bundledConceptVideos,
+  filterConceptVideos,
+  isConceptVideoPlayable,
+  parseConceptChaptersPayload,
+} from '../src/lib/conceptVideos'
 
 let failed = 0
 function eq(name: string, actual: unknown, expected: unknown) {
@@ -3042,6 +3049,55 @@ eq('AI 제목: 본문이 없으면 빈 값', splitAiTitleLine(null), { title: ''
     [boardSource, roomSource, adminSource].every((source) => source.includes('courseLabel(')),
     true,
   )
+}
+
+/* 훈개 — R2 chapters.json 자동 연동 (2027-01-01) */
+{
+  const seed = bundledConceptVideos()
+  eq('훈개 시드: 99개 전체', seed.length, 99)
+  eq('훈개 시드: 학년·학기·단원 열쇠가 겹치지 않는다', new Set(seed.map((v) => `${v.grade}-${v.semester}-${v.unit}`)).size, 99)
+  eq('훈개 시드: 99개 모두 재생 가능', seed.filter((v) => isConceptVideoPlayable(v)).length, 99)
+  eq('훈개 시드: 초5 1학기 6개 단원', filterConceptVideos(seed, '초5', 1).map((v) => v.unit), [1, 2, 3, 4, 5, 6])
+  eq('훈개 시드: 초1 1학기 5개 단원', filterConceptVideos(seed, '초1', 1).length, 5)
+  eq('훈개 시드: 중1 1학기 4개 단원', filterConceptVideos(seed, '중1', 1).length, 4)
+  eq('훈개 시드: 학년별 18개 과정 모두 있다', ['초1','초2','초3','초4','초5','초6','중1','중2','중3'].every((g) => [1, 2].every((s) => filterConceptVideos(seed, g as never, s as never).length > 0)), true)
+  eq('훈개 시드: 챕터 있는 영상이 있다', seed.filter((v) => (v.chapters ?? []).length > 0).length > 0, true)
+  eq('훈개 시드: 영상 주소는 R2 공개 주소', seed.every((v) => v.videoUrl.startsWith('https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/')), true)
+  eq('훈개 시드: 챕터는 시작 시각 순', seed.every((v) => (v.chapters ?? []).every((c, i, all) => i === 0 || all[i - 1].start <= c.start)), true)
+
+  /* R2 chapters.json 모양 → 화면 목록 */
+  const parsed = parseConceptChaptersPayload({
+    version: 3,
+    videos: {
+      '1-1-unit1': { course: 'e1-1', unit: 1, title: ' 9까지의 수 ', videoUrl: 'https://r2.test/1-1-unit1.mp4', duration: 108.79, chapters: [{ title: '개념', start: 21.18 }, { title: '생각해 보기', start: 0 }] },
+      'm2-2-unit3': { course: 'm2-2', unit: 3, title: '닮음', videoUrl: 'https://r2.test/v2/m2-2-unit3.mp4', duration: 525 },
+      'm1-1-unit2': { unit: 2, title: '열쇠로 읽기', videoUrl: 'https://r2.test/m1-1-unit2.mp4' },
+      'bad-1': { course: 'x9-9', unit: 1, title: '버림', videoUrl: 'https://r2.test/bad.mp4' },
+      'no-title': { course: 'e2-1', unit: 1, title: '  ', videoUrl: 'https://r2.test/x.mp4' },
+      'no-url': { course: 'e2-1', unit: 2, title: '주소 없음' },
+    },
+  })
+  eq('훈개 R2: 과정 코드 e1-1 → 초1·1학기', parsed.find((v) => v.title === '9까지의 수'), { grade: '초1', semester: 1, unit: 1, title: '9까지의 수', videoUrl: 'https://r2.test/1-1-unit1.mp4', ready: true, duration: 108.79, chapters: [{ title: '생각해 보기', start: 0 }, { title: '개념', start: 21.18 }] })
+  eq('훈개 R2: m2-2 → 중2·2학기', parsed.find((v) => v.title === '닮음')?.grade, '중2')
+  eq('훈개 R2: m2-2 → 2학기', parsed.find((v) => v.title === '닮음')?.semester, 2)
+  eq('훈개 R2: course 가 없으면 열쇠로 읽는다', parsed.find((v) => v.title === '열쇠로 읽기')?.grade, '중1')
+  eq('훈개 R2: 잘못된 과정·빈 제목은 거른다', parsed.filter((v) => ['버림', ''].includes(v.title)).length, 0)
+  eq('훈개 R2: 주소 없는 항목은 재생 불가', parsed.find((v) => v.title === '주소 없음')?.ready, false)
+  eq('훈개 R2: 학년 순서로 정렬', parsed.map((v) => `${v.grade}-${v.semester}-${v.unit}`), ['초1-1-1', '초2-1-2', '중1-1-2', '중2-2-3'])
+  eq('훈개 R2: videos 가 아니면 빈 배열', [parseConceptChaptersPayload(null), parseConceptChaptersPayload({ videos: [] }), parseConceptChaptersPayload('x')], [[], [], []])
+
+  /* 서버 연동·폴백 구조 */
+  const apiSource = readFileSync('api/hungae-chapters.ts', 'utf8')
+  eq('훈개 서버: R2 chapters.json 주소', apiSource.includes('https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/chapters.json'), true)
+  eq('훈개 서버: CDN 캐시 헤더', apiSource.includes('s-maxage=60') && apiSource.includes('stale-while-revalidate'), true)
+  eq('훈개 서버: 원본은 다른 모듈을 import 하지 않는다', /^import /m.test(apiSource), false)
+  eq('훈개 앱: 같은 주소의 프록시를 부른다', CONCEPT_CHAPTERS_ENDPOINT, '/api/hungae-chapters')
+  const screenSource = readFileSync('src/student/ConceptVideoScreen.tsx', 'utf8')
+  eq('훈개 앱: 열릴 때 서버 목록을 시도한다', screenSource.includes('fetchConceptVideosFromServer()'), true)
+  eq('훈개 앱: 시드로 시작해 실패해도 그대로', screenSource.includes('useState<ConceptVideo[]>(() => bundledConceptVideos())') && !screenSource.includes('await fetch'), true)
+  eq('훈개 앱: 장면 버튼이 currentTime 을 옮긴다', screenSource.includes('video.currentTime = target') && screenSource.includes('data-chapter-index'), true)
+  eq('훈개 앱: 서버/시드 표시', screenSource.includes("data-concept-source={videosFromServer ? 'server' : 'seed'}"), true)
+  eq('훈개 앱: 응답이 JSON 인지 확인한다', readFileSync('src/lib/conceptVideos.ts', 'utf8').includes("contentType.toLowerCase().includes('json')"), true)
 }
 
 /* PDF 조립 — JPEG 한 장을 A4 한 페이지에. Blob 을 읽느라 비동기라 마지막에 돌린다 */

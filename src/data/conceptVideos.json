@@ -1,50 +1,2271 @@
 [
   {
+    "grade": "초1",
+    "semester": 1,
+    "unit": 1,
+    "title": "9까지의 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-1-unit1.mp4",
+    "ready": true,
+    "duration": 108.79,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.0
+      },
+      {
+        "title": "개념",
+        "start": 21.18
+      },
+      {
+        "title": "대표예제",
+        "start": 77.77
+      },
+      {
+        "title": "연결과 정리",
+        "start": 95.8
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 1,
+    "unit": 2,
+    "title": "여러 가지 모양",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-1-unit2.mp4",
+    "ready": true,
+    "duration": 83.62,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.22
+      },
+      {
+        "title": "개념",
+        "start": 19.55
+      },
+      {
+        "title": "대표예제",
+        "start": 53.4
+      },
+      {
+        "title": "연결과 정리",
+        "start": 70.71
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 1,
+    "unit": 3,
+    "title": "덧셈과 뺄셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-1-unit3.mp4",
+    "ready": true,
+    "duration": 86.68,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.75
+      },
+      {
+        "title": "개념",
+        "start": 18.2
+      },
+      {
+        "title": "대표예제",
+        "start": 59.8
+      },
+      {
+        "title": "연결과 정리",
+        "start": 76.02
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 1,
+    "unit": 4,
+    "title": "비교하기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-1-unit4.mp4",
+    "ready": true,
+    "duration": 86.82,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.56
+      },
+      {
+        "title": "개념",
+        "start": 19.87
+      },
+      {
+        "title": "대표예제",
+        "start": 59.98
+      },
+      {
+        "title": "연결과 정리",
+        "start": 75.33
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 1,
+    "unit": 5,
+    "title": "50까지의 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-1-unit5.mp4",
+    "ready": true,
+    "duration": 87.26,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.53
+      },
+      {
+        "title": "개념",
+        "start": 18.53
+      },
+      {
+        "title": "대표예제",
+        "start": 61.55
+      },
+      {
+        "title": "연결과 정리",
+        "start": 77.11
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 1,
+    "title": "100까지의 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit1.mp4",
+    "ready": true,
+    "duration": 99.8,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.04
+      },
+      {
+        "title": "개념",
+        "start": 19.87
+      },
+      {
+        "title": "대표예제",
+        "start": 71.8
+      },
+      {
+        "title": "연결과 정리",
+        "start": 89.11
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 2,
+    "title": "덧셈과 뺄셈(1)",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit2.mp4",
+    "ready": true,
+    "duration": 81.37,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 9.47
+      },
+      {
+        "title": "개념",
+        "start": 17.8
+      },
+      {
+        "title": "대표예제",
+        "start": 54.82
+      },
+      {
+        "title": "연결과 정리",
+        "start": 69.44
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 3,
+    "title": "모양과 시각",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit3.mp4",
+    "ready": true,
+    "duration": 96.53,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.25
+      },
+      {
+        "title": "개념",
+        "start": 20.2
+      },
+      {
+        "title": "대표예제",
+        "start": 69.44
+      },
+      {
+        "title": "연결과 정리",
+        "start": 85.26
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 4,
+    "title": "덧셈과 뺄셈(2)",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit4.mp4",
+    "ready": true,
+    "duration": 82.9,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 9.51
+      },
+      {
+        "title": "개념",
+        "start": 18.16
+      },
+      {
+        "title": "대표예제",
+        "start": 58.28
+      },
+      {
+        "title": "연결과 정리",
+        "start": 72.06
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 5,
+    "title": "규칙 찾기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit5.mp4",
+    "ready": true,
+    "duration": 86.02,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.56
+      },
+      {
+        "title": "개념",
+        "start": 18.6
+      },
+      {
+        "title": "대표예제",
+        "start": 59.98
+      },
+      {
+        "title": "연결과 정리",
+        "start": 75.88
+      }
+    ]
+  },
+  {
+    "grade": "초1",
+    "semester": 2,
+    "unit": 6,
+    "title": "덧셈과 뺄셈(3)",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/1-2-unit6.mp4",
+    "ready": true,
+    "duration": 87.44,
+    "chapters": [
+      {
+        "title": "생각해 보기",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.18
+      },
+      {
+        "title": "개념",
+        "start": 19.4
+      },
+      {
+        "title": "대표예제",
+        "start": 63.26
+      },
+      {
+        "title": "연결과 정리",
+        "start": 76.2
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 1,
+    "title": "세 자리 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit1.mp4",
+    "ready": true,
+    "duration": 129.55,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.87
+      },
+      {
+        "title": "백과 세 자리 수",
+        "start": 21.69
+      },
+      {
+        "title": "자릿값과 뛰어 세기",
+        "start": 53.4
+      },
+      {
+        "title": "크기 비교",
+        "start": 75.62
+      },
+      {
+        "title": "대표예제",
+        "start": 87.26
+      },
+      {
+        "title": "연결과 정리",
+        "start": 107.88
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 2,
+    "title": "여러 가지 도형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit2.mp4",
+    "ready": true,
+    "duration": 122.57,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.15
+      },
+      {
+        "title": "삼각형과 사각형",
+        "start": 18.49
+      },
+      {
+        "title": "오각형·육각형·원",
+        "start": 39.77
+      },
+      {
+        "title": "칠교판과 쌓기나무",
+        "start": 62.31
+      },
+      {
+        "title": "대표예제",
+        "start": 84.17
+      },
+      {
+        "title": "연결과 정리",
+        "start": 101.88
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 3,
+    "title": "덧셈과 뺄셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit3.mp4",
+    "ready": true,
+    "duration": 134.31,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.53
+      },
+      {
+        "title": "받아올림 덧셈",
+        "start": 21.87
+      },
+      {
+        "title": "받아내림 뺄셈",
+        "start": 44.6
+      },
+      {
+        "title": "세 수 계산과 검산",
+        "start": 68.28
+      },
+      {
+        "title": "대표예제",
+        "start": 92.71
+      },
+      {
+        "title": "연결과 정리",
+        "start": 113.37
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 4,
+    "title": "길이 재기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit4.mp4",
+    "ready": true,
+    "duration": 127.59,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 13.95
+      },
+      {
+        "title": "센티미터(cm)",
+        "start": 25.15
+      },
+      {
+        "title": "어림과 길이 계산",
+        "start": 56.49
+      },
+      {
+        "title": "대표예제",
+        "start": 88.53
+      },
+      {
+        "title": "연결과 정리",
+        "start": 106.5
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 5,
+    "title": "분류하기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit5.mp4",
+    "ready": true,
+    "duration": 120.57,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 14.2
+      },
+      {
+        "title": "분류와 기준",
+        "start": 24.35
+      },
+      {
+        "title": "분류하여 세기",
+        "start": 53.0
+      },
+      {
+        "title": "대표예제",
+        "start": 84.86
+      },
+      {
+        "title": "연결과 정리",
+        "start": 101.22
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 1,
+    "unit": 6,
+    "title": "곱셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-1-unit6.mp4",
+    "ready": true,
+    "duration": 117.51,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.45
+      },
+      {
+        "title": "몇씩 몇 묶음",
+        "start": 20.64
+      },
+      {
+        "title": "곱셈식",
+        "start": 39.8
+      },
+      {
+        "title": "몇 배",
+        "start": 49.29
+      },
+      {
+        "title": "대표예제",
+        "start": 83.15
+      },
+      {
+        "title": "연결과 정리",
+        "start": 98.17
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 1,
+    "title": "네 자리 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit1.mp4",
+    "ready": true,
+    "duration": 124.93,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 8.82
+      },
+      {
+        "title": "천과 네 자리 수",
+        "start": 19.22
+      },
+      {
+        "title": "자릿값과 뛰어 세기",
+        "start": 51.8
+      },
+      {
+        "title": "크기 비교",
+        "start": 75.55
+      },
+      {
+        "title": "대표예제",
+        "start": 86.68
+      },
+      {
+        "title": "연결과 정리",
+        "start": 104.9
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 2,
+    "title": "곱셈구구",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit2.mp4",
+    "ready": true,
+    "duration": 128.24,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 10.02
+      },
+      {
+        "title": "2단부터 5단",
+        "start": 18.38
+      },
+      {
+        "title": "6단부터 9단",
+        "start": 42.49
+      },
+      {
+        "title": "곱셈표와 1단·0의 곱",
+        "start": 56.49
+      },
+      {
+        "title": "대표예제",
+        "start": 89.95
+      },
+      {
+        "title": "연결과 정리",
+        "start": 106.24
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 3,
+    "title": "길이 재기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit3.mp4",
+    "ready": true,
+    "duration": 132.13,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 11.07
+      },
+      {
+        "title": "미터(m)",
+        "start": 22.35
+      },
+      {
+        "title": "어림과 길이 계산",
+        "start": 46.53
+      },
+      {
+        "title": "대표예제",
+        "start": 95.19
+      },
+      {
+        "title": "연결과 정리",
+        "start": 111.7
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 4,
+    "title": "시각과 시간",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit4.mp4",
+    "ready": true,
+    "duration": 123.26,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 8.85
+      },
+      {
+        "title": "몇 시 몇 분",
+        "start": 20.13
+      },
+      {
+        "title": "시간의 단위",
+        "start": 44.82
+      },
+      {
+        "title": "걸린 시간",
+        "start": 65.66
+      },
+      {
+        "title": "대표예제",
+        "start": 86.75
+      },
+      {
+        "title": "연결과 정리",
+        "start": 103.99
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 5,
+    "title": "표와 그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit5.mp4",
+    "ready": true,
+    "duration": 131.62,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 14.49
+      },
+      {
+        "title": "자료와 표",
+        "start": 23.91
+      },
+      {
+        "title": "그래프",
+        "start": 59.98
+      },
+      {
+        "title": "대표예제",
+        "start": 93.48
+      },
+      {
+        "title": "연결과 정리",
+        "start": 112.6
+      }
+    ]
+  },
+  {
+    "grade": "초2",
+    "semester": 2,
+    "unit": 6,
+    "title": "규칙 찾기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/2-2-unit6.mp4",
+    "ready": true,
+    "duration": 118.35,
+    "chapters": [
+      {
+        "title": "브레인스토밍",
+        "start": 0.0
+      },
+      {
+        "title": "복습",
+        "start": 9.04
+      },
+      {
+        "title": "무늬의 규칙",
+        "start": 19.11
+      },
+      {
+        "title": "수의 규칙",
+        "start": 41.84
+      },
+      {
+        "title": "표에서 규칙 찾기",
+        "start": 60.02
+      },
+      {
+        "title": "대표예제",
+        "start": 81.55
+      },
+      {
+        "title": "연결과 정리",
+        "start": 97.15
+      }
+    ]
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 1,
+    "title": "덧셈과 뺄셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 144.8
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 2,
+    "title": "평면도형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 116.2
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 3,
+    "title": "나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 125.6
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 4,
+    "title": "곱셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 131.5
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 5,
+    "title": "길이와 시간",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit5-v2.mp4",
+    "ready": true,
+    "duration": 127.4
+  },
+  {
+    "grade": "초3",
+    "semester": 1,
+    "unit": 6,
+    "title": "분수와 소수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-1-unit6-v2.mp4",
+    "ready": true,
+    "duration": 123.0
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 1,
+    "title": "곱셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 129.7
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 2,
+    "title": "나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 130.3
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 3,
+    "title": "원",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 108.2
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 4,
+    "title": "분수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 141.5
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 5,
+    "title": "들이와 무게",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 126.0
+  },
+  {
+    "grade": "초3",
+    "semester": 2,
+    "unit": 6,
+    "title": "그림그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-3-2-unit6-v2.mp4",
+    "ready": true,
+    "duration": 109.8
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 1,
+    "title": "큰 수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 124.3
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 2,
+    "title": "각도",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 139.2
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 3,
+    "title": "곱셈과 나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 139.3
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 4,
+    "title": "평면도형의 이동",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 121.3
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 5,
+    "title": "막대그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit5-v2.mp4",
+    "ready": true,
+    "duration": 105.9
+  },
+  {
+    "grade": "초4",
+    "semester": 1,
+    "unit": 6,
+    "title": "규칙 찾기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-1-unit6-v2.mp4",
+    "ready": true,
+    "duration": 116.2
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 1,
+    "title": "분수의 덧셈과 뺄셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 150.5
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 2,
+    "title": "삼각형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 108.7
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 3,
+    "title": "소수의 덧셈과 뺄셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 136.7
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 4,
+    "title": "사각형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 128.4
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 5,
+    "title": "꺾은선그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 114.0
+  },
+  {
+    "grade": "초4",
+    "semester": 2,
+    "unit": 6,
+    "title": "다각형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-4-2-unit6-v2.mp4",
+    "ready": true,
+    "duration": 146.2
+  },
+  {
     "grade": "초5",
     "semester": 1,
     "unit": 1,
     "title": "자연수의 혼합 계산",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 119.3
   },
   {
     "grade": "초5",
     "semester": 1,
     "unit": 2,
     "title": "약수와 배수",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 133.8
   },
   {
     "grade": "초5",
     "semester": 1,
     "unit": 3,
     "title": "대응 관계",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 106.1
   },
   {
     "grade": "초5",
     "semester": 1,
     "unit": 4,
     "title": "약분과 통분",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 123.8
   },
   {
     "grade": "초5",
     "semester": 1,
     "unit": 5,
     "title": "분수의 덧셈과 뺄셈",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit5-v2.mp4",
+    "ready": true,
+    "duration": 253.2,
+    "chapters": [
+      {
+        "title": "생각해 보자",
+        "start": 0.0
+      },
+      {
+        "title": "복습 · 통분하는 순서",
+        "start": 9.25
+      },
+      {
+        "title": "개념 · 진분수 덧셈 방법 1 · 분모의 곱",
+        "start": 23.75
+      },
+      {
+        "title": "개념 · 진분수 덧셈 방법 2 · 최소공배수",
+        "start": 40.25
+      },
+      {
+        "title": "개념 · 받아올림 있는 진분수의 덧셈",
+        "start": 53.25
+      },
+      {
+        "title": "개념 · 대분수 덧셈 방법 1 · 따로 계산",
+        "start": 70.0
+      },
+      {
+        "title": "개념 · 대분수 덧셈 방법 2 · 가분수로",
+        "start": 88.0
+      },
+      {
+        "title": "개념 · 진분수 뺄셈 방법 1 · 분모의 곱",
+        "start": 103.75
+      },
+      {
+        "title": "개념 · 진분수 뺄셈 방법 2 · 최소공배수",
+        "start": 119.5
+      },
+      {
+        "title": "개념 · 대분수 뺄셈 방법 1 · 따로 계산",
+        "start": 130.5
+      },
+      {
+        "title": "개념 · 대분수 뺄셈 방법 2 · 가분수로",
+        "start": 148.0
+      },
+      {
+        "title": "개념 · 받아내림 있는 대분수 뺄셈 ① 통분",
+        "start": 163.0
+      },
+      {
+        "title": "개념 · 받아내림 있는 대분수 뺄셈 ② 받아내림",
+        "start": 178.25
+      },
+      {
+        "title": "대표 예제 1 · 진분수의 덧셈",
+        "start": 186.75
+      },
+      {
+        "title": "대표 예제 2 · 대분수의 뺄셈",
+        "start": 203.25
+      },
+      {
+        "title": "주의! 분모끼리 더하면 안 돼",
+        "start": 221.75
+      },
+      {
+        "title": "연결 · 다음으로 이어져",
+        "start": 235.5
+      },
+      {
+        "title": "정리",
+        "start": 244.25
+      }
+    ]
   },
   {
     "grade": "초5",
     "semester": 1,
     "unit": 6,
     "title": "다각형의 둘레와 넓이",
-    "videoUrl": "",
-    "ready": false
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-1-unit6-v2.mp4",
+    "ready": true,
+    "duration": 138.5
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 1,
+    "title": "수의 범위와 어림하기",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 154.5
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 2,
+    "title": "분수의 곱셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 178.6
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 3,
+    "title": "합동과 대칭",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 150.0
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 4,
+    "title": "소수의 곱셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 164.4
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 5,
+    "title": "직육면체와 정육면체",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 163.3
+  },
+  {
+    "grade": "초5",
+    "semester": 2,
+    "unit": 6,
+    "title": "평균과 가능성",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-5-2-unit6-v2.mp4",
+    "ready": true,
+    "duration": 171.6
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 1,
+    "title": "분수의 나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 184.4
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 2,
+    "title": "각기둥과 각뿔",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 188.4
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 3,
+    "title": "소수의 나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 199.2
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 4,
+    "title": "비와 비율",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 189.3
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 5,
+    "title": "여러 가지 그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit5-v2.mp4",
+    "ready": true,
+    "duration": 189.4
+  },
+  {
+    "grade": "초6",
+    "semester": 1,
+    "unit": 6,
+    "title": "직육면체의 부피와 겉넓이",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-1-unit6-v2.mp4",
+    "ready": true,
+    "duration": 214.0
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 1,
+    "title": "분수의 나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 175.0
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 2,
+    "title": "소수의 나눗셈",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 173.5
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 3,
+    "title": "공간과 입체",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 137.5
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 4,
+    "title": "비례식과 비례배분",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 179.4
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 5,
+    "title": "원의 둘레와 넓이",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 164.8
+  },
+  {
+    "grade": "초6",
+    "semester": 2,
+    "unit": 6,
+    "title": "원기둥, 원뿔, 구",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-6-2-unit6-v2.mp4",
+    "ready": true,
+    "duration": 172.3
+  },
+  {
+    "grade": "중1",
+    "semester": 1,
+    "unit": 1,
+    "title": "소인수분해",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 312.9,
+    "chapters": [
+      {
+        "title": "소수와 합성수",
+        "start": 0.0
+      },
+      {
+        "title": "거듭제곱",
+        "start": 31.37
+      },
+      {
+        "title": "소인수분해",
+        "start": 51.18
+      },
+      {
+        "title": "약수 구하기와 개수",
+        "start": 99.68
+      },
+      {
+        "title": "최대공약수",
+        "start": 137.51
+      },
+      {
+        "title": "최소공배수",
+        "start": 183.44
+      },
+      {
+        "title": "대표예제",
+        "start": 232.12
+      },
+      {
+        "title": "연결과 정리",
+        "start": 277.72
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 1,
+    "unit": 2,
+    "title": "정수와 유리수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 406.2,
+    "chapters": [
+      {
+        "title": "양수와 음수",
+        "start": 0.0
+      },
+      {
+        "title": "절댓값과 대소",
+        "start": 67.42
+      },
+      {
+        "title": "덧셈과 뺄셈",
+        "start": 118.73
+      },
+      {
+        "title": "곱셈",
+        "start": 192.3
+      },
+      {
+        "title": "나눗셈과 역수",
+        "start": 262.72
+      },
+      {
+        "title": "사칙혼합 순서",
+        "start": 310.03
+      },
+      {
+        "title": "대표예제",
+        "start": 335.43
+      },
+      {
+        "title": "연결·정리",
+        "start": 376.08
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 1,
+    "unit": 3,
+    "title": "문자와 식",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 438.2,
+    "chapters": [
+      {
+        "title": "문자의 사용",
+        "start": 0.0
+      },
+      {
+        "title": "식의 값",
+        "start": 55.61
+      },
+      {
+        "title": "일차식",
+        "start": 70.54
+      },
+      {
+        "title": "동류항",
+        "start": 148.59
+      },
+      {
+        "title": "방정식",
+        "start": 198.34
+      },
+      {
+        "title": "등식의 성질",
+        "start": 250.41
+      },
+      {
+        "title": "일차방정식 풀이",
+        "start": 279.14
+      },
+      {
+        "title": "대표예제",
+        "start": 363.78
+      },
+      {
+        "title": "정리",
+        "start": 409.12
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 1,
+    "unit": 4,
+    "title": "좌표평면과 그래프",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 293.0,
+    "chapters": [
+      {
+        "title": "좌표와 사분면",
+        "start": 0.0
+      },
+      {
+        "title": "그래프",
+        "start": 70.72
+      },
+      {
+        "title": "정비례",
+        "start": 108.08
+      },
+      {
+        "title": "반비례",
+        "start": 166.65
+      },
+      {
+        "title": "대표예제",
+        "start": 223.78
+      },
+      {
+        "title": "정리",
+        "start": 261.81
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 2,
+    "unit": 1,
+    "title": "기본 도형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 341.9,
+    "chapters": [
+      {
+        "title": "점·선·면과 각",
+        "start": 0.0
+      },
+      {
+        "title": "맞꼭지각과 직교",
+        "start": 113.62
+      },
+      {
+        "title": "위치 관계",
+        "start": 158.28
+      },
+      {
+        "title": "동위각·엇각과 평행선",
+        "start": 213.59
+      },
+      {
+        "title": "대표예제",
+        "start": 255.96
+      },
+      {
+        "title": "연결과 정리",
+        "start": 305.67
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 2,
+    "unit": 2,
+    "title": "작도와 합동",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 315.6,
+    "chapters": [
+      {
+        "title": "작도",
+        "start": 0.0
+      },
+      {
+        "title": "삼각형의 작도",
+        "start": 65.65
+      },
+      {
+        "title": "합동",
+        "start": 158.91
+      },
+      {
+        "title": "합동 조건",
+        "start": 207.06
+      },
+      {
+        "title": "대표예제",
+        "start": 234.87
+      },
+      {
+        "title": "연결과 정리",
+        "start": 278.86
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 2,
+    "unit": 3,
+    "title": "평면도형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 385.2,
+    "chapters": [
+      {
+        "title": "다각형과 각",
+        "start": 0.0
+      },
+      {
+        "title": "대각선과 내각·외각의 합",
+        "start": 46.89
+      },
+      {
+        "title": "원과 부채꼴",
+        "start": 126.08
+      },
+      {
+        "title": "둘레와 넓이",
+        "start": 214.86
+      },
+      {
+        "title": "대표예제",
+        "start": 289.66
+      },
+      {
+        "title": "연결과 정리",
+        "start": 345.03
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 2,
+    "unit": 4,
+    "title": "입체도형",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 395.0,
+    "chapters": [
+      {
+        "title": "다면체와 정다면체",
+        "start": 0.0
+      },
+      {
+        "title": "회전체와 단면",
+        "start": 68.7
+      },
+      {
+        "title": "전개도와 겉넓이·부피",
+        "start": 136.15
+      },
+      {
+        "title": "구",
+        "start": 269.1
+      },
+      {
+        "title": "대표예제",
+        "start": 287.23
+      },
+      {
+        "title": "연결과 정리",
+        "start": 352.61
+      }
+    ]
+  },
+  {
+    "grade": "중1",
+    "semester": 2,
+    "unit": 5,
+    "title": "통계",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m1-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 299.5,
+    "chapters": [
+      {
+        "title": "대푯값",
+        "start": 0.0
+      },
+      {
+        "title": "줄기와 잎 그림",
+        "start": 54.54
+      },
+      {
+        "title": "도수분포표",
+        "start": 76.02
+      },
+      {
+        "title": "히스토그램과 다각형",
+        "start": 106.39
+      },
+      {
+        "title": "상대도수",
+        "start": 159.16
+      },
+      {
+        "title": "대표예제",
+        "start": 211.71
+      },
+      {
+        "title": "연결과 정리",
+        "start": 263.67
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 1,
+    "unit": 1,
+    "title": "유리수와 소수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 208.3
+  },
+  {
+    "grade": "중2",
+    "semester": 1,
+    "unit": 2,
+    "title": "식의 계산",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 271.1,
+    "chapters": [
+      {
+        "title": "거듭제곱과 지수법칙",
+        "start": 0.0
+      },
+      {
+        "title": "단항식의 계산",
+        "start": 74.78
+      },
+      {
+        "title": "다항식의 덧셈·뺄셈",
+        "start": 111.69
+      },
+      {
+        "title": "단항식과 다항식",
+        "start": 140.35
+      },
+      {
+        "title": "대표예제",
+        "start": 172.56
+      },
+      {
+        "title": "연결과 정리",
+        "start": 237.57
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 1,
+    "unit": 3,
+    "title": "일차부등식",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 171.8
+  },
+  {
+    "grade": "중2",
+    "semester": 1,
+    "unit": 4,
+    "title": "연립일차방정식",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 225.3
+  },
+  {
+    "grade": "중2",
+    "semester": 1,
+    "unit": 5,
+    "title": "일차함수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-1-unit5-v2.mp4",
+    "ready": true,
+    "duration": 419.7,
+    "chapters": [
+      {
+        "title": "일차함수 전개",
+        "start": 0.0
+      },
+      {
+        "title": "함수와 함숫값",
+        "start": 14.58
+      },
+      {
+        "title": "일차함수와 그래프",
+        "start": 44.04
+      },
+      {
+        "title": "절편과 기울기",
+        "start": 70.89
+      },
+      {
+        "title": "그래프의 성질",
+        "start": 127.2
+      },
+      {
+        "title": "일차함수의 식 구하기",
+        "start": 157.57
+      },
+      {
+        "title": "일차함수의 활용",
+        "start": 208.47
+      },
+      {
+        "title": "방정식과 그래프",
+        "start": 223.22
+      },
+      {
+        "title": "연립방정식과 그래프",
+        "start": 269.21
+      },
+      {
+        "title": "대표예제",
+        "start": 294.28
+      },
+      {
+        "title": "연결과 정리",
+        "start": 380.54
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 2,
+    "unit": 1,
+    "title": "삼각형의 성질",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 357.5,
+    "chapters": [
+      {
+        "title": "이등변삼각형",
+        "start": 0.0
+      },
+      {
+        "title": "직각삼각형의 합동·이등분선",
+        "start": 69.41
+      },
+      {
+        "title": "외심",
+        "start": 111.46
+      },
+      {
+        "title": "내심",
+        "start": 174.43
+      },
+      {
+        "title": "대표예제",
+        "start": 252.87
+      },
+      {
+        "title": "연결과 정리",
+        "start": 316.87
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 2,
+    "unit": 2,
+    "title": "사각형의 성질",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 273.9,
+    "chapters": [
+      {
+        "title": "평행사변형",
+        "start": 0.0
+      },
+      {
+        "title": "직사각형·마름모·정사각형",
+        "start": 75.94
+      },
+      {
+        "title": "등변사다리꼴·관계",
+        "start": 116.45
+      },
+      {
+        "title": "평행선과 넓이",
+        "start": 167.79
+      },
+      {
+        "title": "대표예제",
+        "start": 182.98
+      },
+      {
+        "title": "연결과 정리",
+        "start": 240.28
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 2,
+    "unit": 3,
+    "title": "도형의 닮음과 피타고라스 정리",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 525.0,
+    "chapters": [
+      {
+        "title": "도형의 닮음",
+        "start": 0.0
+      },
+      {
+        "title": "대표예제 (닮음)",
+        "start": 130.91
+      },
+      {
+        "title": "평행선 사이의 비",
+        "start": 179.01
+      },
+      {
+        "title": "대표예제 (평행선·무게중심)",
+        "start": 291.62
+      },
+      {
+        "title": "피타고라스 정리",
+        "start": 347.87
+      },
+      {
+        "title": "대표예제 (피타고라스)",
+        "start": 424.96
+      },
+      {
+        "title": "연결과 정리",
+        "start": 483.35
+      }
+    ]
+  },
+  {
+    "grade": "중2",
+    "semester": 2,
+    "unit": 4,
+    "title": "확률",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m2-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 296.3,
+    "chapters": [
+      {
+        "title": "경우의 수",
+        "start": 0.0
+      },
+      {
+        "title": "대표예제 (경우의 수)",
+        "start": 105.39
+      },
+      {
+        "title": "확률",
+        "start": 149.9
+      },
+      {
+        "title": "대표예제 (확률)",
+        "start": 211.87
+      },
+      {
+        "title": "연결과 정리",
+        "start": 256.52
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 1,
+    "unit": 1,
+    "title": "실수와 그 계산",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-1-unit1-v2.mp4",
+    "ready": true,
+    "duration": 614.9,
+    "chapters": [
+      {
+        "title": "제곱근의 뜻과 성질",
+        "start": 0.0
+      },
+      {
+        "title": "제곱근의 대소",
+        "start": 141.99
+      },
+      {
+        "title": "무리수와 실수",
+        "start": 163.07
+      },
+      {
+        "title": "실수의 대소",
+        "start": 242.72
+      },
+      {
+        "title": "곱셈과 나눗셈",
+        "start": 312.25
+      },
+      {
+        "title": "분모의 유리화",
+        "start": 414.04
+      },
+      {
+        "title": "덧셈과 뺄셈",
+        "start": 455.17
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 558.38
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 1,
+    "unit": 2,
+    "title": "다항식의 곱셈과 인수분해",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-1-unit2-v2.mp4",
+    "ready": true,
+    "duration": 508.8,
+    "chapters": [
+      {
+        "title": "전개의 뜻",
+        "start": 0.0
+      },
+      {
+        "title": "곱셈 공식",
+        "start": 24.11
+      },
+      {
+        "title": "공식 활용",
+        "start": 133.47
+      },
+      {
+        "title": "인수분해의 뜻",
+        "start": 222.69
+      },
+      {
+        "title": "인수분해 공식",
+        "start": 270.59
+      },
+      {
+        "title": "수의 계산과 치환",
+        "start": 418.14
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 457.5
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 1,
+    "unit": 3,
+    "title": "이차방정식",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-1-unit3-v2.mp4",
+    "ready": true,
+    "duration": 476.5,
+    "chapters": [
+      {
+        "title": "이차방정식의 뜻",
+        "start": 0.0
+      },
+      {
+        "title": "인수분해 풀이",
+        "start": 49.19
+      },
+      {
+        "title": "제곱근 풀이",
+        "start": 105.04
+      },
+      {
+        "title": "완전제곱식 풀이",
+        "start": 146.18
+      },
+      {
+        "title": "근의 공식",
+        "start": 197.57
+      },
+      {
+        "title": "해의 개수",
+        "start": 268.11
+      },
+      {
+        "title": "복잡한 방정식",
+        "start": 309.72
+      },
+      {
+        "title": "활용",
+        "start": 346.24
+      },
+      {
+        "title": "방법 고르기·정리",
+        "start": 410.42
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 1,
+    "unit": 4,
+    "title": "이차함수",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-1-unit4-v2.mp4",
+    "ready": true,
+    "duration": 561.2,
+    "chapters": [
+      {
+        "title": "이차함수의 뜻",
+        "start": 0.0
+      },
+      {
+        "title": "y=x²의 그래프",
+        "start": 50.64
+      },
+      {
+        "title": "y=ax²의 그래프",
+        "start": 98.14
+      },
+      {
+        "title": "평행이동과 표준형",
+        "start": 124.63
+      },
+      {
+        "title": "일반형 그래프",
+        "start": 216.69
+      },
+      {
+        "title": "식 구하기",
+        "start": 318.24
+      },
+      {
+        "title": "최댓값과 최솟값",
+        "start": 391.83
+      },
+      {
+        "title": "활용",
+        "start": 436.32
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 507.33
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 1,
+    "title": "삼각비",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit1-v2.mp4",
+    "ready": true,
+    "duration": 393.9,
+    "chapters": [
+      {
+        "title": "변 이름과 삼각비의 뜻",
+        "start": 0.0
+      },
+      {
+        "title": "삼각비 값의 성질",
+        "start": 72.63
+      },
+      {
+        "title": "30°·45°·60°의 값",
+        "start": 143.72
+      },
+      {
+        "title": "사분원과 값의 범위",
+        "start": 215.9
+      },
+      {
+        "title": "삼각비의 표",
+        "start": 307.48
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 333.69
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 2,
+    "title": "삼각비의 활용",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit2-v2.mp4",
+    "ready": true,
+    "duration": 370.6,
+    "chapters": [
+      {
+        "title": "직각삼각형의 변의 길이",
+        "start": 0.0
+      },
+      {
+        "title": "일반 삼각형의 변의 길이",
+        "start": 61.5
+      },
+      {
+        "title": "삼각형의 높이",
+        "start": 144.22
+      },
+      {
+        "title": "실생활 활용",
+        "start": 198.45
+      },
+      {
+        "title": "삼각형과 다각형의 넓이",
+        "start": 243.33
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 311.18
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 3,
+    "title": "원과 직선",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit3-v2.mp4",
+    "ready": true,
+    "duration": 332.6,
+    "chapters": [
+      {
+        "title": "현의 성질",
+        "start": 0.0
+      },
+      {
+        "title": "접선의 길이",
+        "start": 110.86
+      },
+      {
+        "title": "삼각형의 내접원",
+        "start": 164.43
+      },
+      {
+        "title": "원에 외접하는 사각형",
+        "start": 234.76
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 277.46
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 4,
+    "title": "원주각",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit4-v2.mp4",
+    "ready": true,
+    "duration": 352.0,
+    "chapters": [
+      {
+        "title": "원주각과 중심각",
+        "start": 0.0
+      },
+      {
+        "title": "원주각의 성질",
+        "start": 59.21
+      },
+      {
+        "title": "네 점과 내접 사각형",
+        "start": 140.4
+      },
+      {
+        "title": "접선과 현이 이루는 각",
+        "start": 246.04
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 293.21
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 5,
+    "title": "산포도",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit5-v2.mp4",
+    "ready": true,
+    "duration": 264.7,
+    "chapters": [
+      {
+        "title": "산포도와 편차",
+        "start": 0.0
+      },
+      {
+        "title": "분산과 표준편차",
+        "start": 76.87
+      },
+      {
+        "title": "자료의 분석",
+        "start": 153.69
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 212.05
+      }
+    ]
+  },
+  {
+    "grade": "중3",
+    "semester": 2,
+    "unit": 6,
+    "title": "상자그림과 산점도",
+    "videoUrl": "https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/v2/hungae-m3-2-unit6-v2.mp4",
+    "ready": true,
+    "duration": 332.6,
+    "chapters": [
+      {
+        "title": "사분위수",
+        "start": 0.0
+      },
+      {
+        "title": "상자그림",
+        "start": 64.56
+      },
+      {
+        "title": "산점도",
+        "start": 169.73
+      },
+      {
+        "title": "상관관계",
+        "start": 208.9
+      },
+      {
+        "title": "주의·연결·정리",
+        "start": 273.85
+      }
+    ]
   }
 ]

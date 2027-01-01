@@ -7,10 +7,13 @@ import {
   DEFAULT_CONCEPT_SEMESTER,
   ELEMENTARY_GRADES,
   MIDDLE_GRADES,
+  bundledConceptVideos,
   conceptVideoKey,
+  fetchConceptVideosFromServer,
+  filterConceptVideos,
   isConceptVideoPlayable,
-  listConceptVideos,
   resolveConceptVideoUrl,
+  type ConceptChapter,
   type ConceptGrade,
   type ConceptSemester,
   type ConceptVideo,
@@ -30,8 +33,11 @@ interface ConceptVideoScreenProps {
  * · 영상은 HTML5 <video> 로 R2 MP4 를 바로 재생한다 (유튜브 임베드 없음).
  * · 영상을 누르면 전체화면으로 커지고, 전체화면에서 다시 누르면 일시정지 / 이어서 재생.
  * · ready:false 단원은 「준비 중」 배지를 달고, 누르면 재생하지 않고 가벼운 안내만 띄운다.
- * · 목록 데이터는 src/data/conceptVideos.json 한 곳에서만 관리한다.
+ * · 목록은 열릴 때 `/api/hungae-chapters`(R2 chapters.json 자동 연동)로 받아 오고,
+ *   실패하면 번들 시드(src/data/conceptVideos.json, 99개 전체)로 그대로 동작한다(2027-01-01).
+ * · 챕터가 있는 영상은 아래 카드에 「장면 바로가기」 버튼을 보여 주고, 누르면 그 시각으로 간다.
  */
+const NO_CHAPTERS: ConceptChapter[] = []
 export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps): JSX.Element {
   const [grade, setGrade] = useState<ConceptGrade>(DEFAULT_CONCEPT_GRADE)
   const [semester, setSemester] = useState<ConceptSemester>(DEFAULT_CONCEPT_SEMESTER)
@@ -47,19 +53,46 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
   const [statusIcon, setStatusIcon] = useState<'play' | 'pause' | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  /** 영상 목록 — 번들 시드로 시작해서 서버(/api/hungae-chapters) 목록을 받으면 바꾼다 */
+  const [allVideos, setAllVideos] = useState<ConceptVideo[]>(() => bundledConceptVideos())
+  const [videosFromServer, setVideosFromServer] = useState(false)
 
   const stageRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const toastTimer = useRef<number | null>(null)
   const statusTimer = useRef<number | null>(null)
+  /** 영상이 아직 안 열렸을 때 누른 장면 시각 — metadata 가 오면 그때 옮긴다 */
+  const pendingSeekRef = useRef<number | null>(null)
 
-  const units = useMemo(() => listConceptVideos(grade, semester), [grade, semester])
+  /* 열릴 때 R2 chapters.json 자동 연동을 한 번 시도한다 (실패하면 시드 그대로) */
+  useEffect(() => {
+    let alive = true
+    void fetchConceptVideosFromServer().then((remote) => {
+      if (!alive || !remote) return
+      setAllVideos(remote)
+      setVideosFromServer(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const units = useMemo(() => filterConceptVideos(allVideos, grade, semester), [allVideos, grade, semester])
   const selected = useMemo(
     () => units.find((video) => conceptVideoKey(video) === selectedKey) ?? null,
     [units, selectedKey],
   )
   const selectedPlayable = selected ? isConceptVideoPlayable(selected) : false
   const selectedUrl = selected && selectedPlayable ? resolveConceptVideoUrl(selected) : ''
+  const chapters = selected?.chapters ?? NO_CHAPTERS
+  const activeChapterIndex = useMemo(() => {
+    if (!selectedPlayable || chapters.length === 0) return -1
+    let index = -1
+    chapters.forEach((chapter, i) => {
+      if (currentTime + 0.3 >= chapter.start) index = i
+    })
+    return index
+  }, [chapters, currentTime, selectedPlayable])
   const fullscreenNow = nativeFs || overlayFs
 
   const showToast = useCallback((message: string) => {
@@ -133,6 +166,7 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
     if (!selectedKey || !selectedPlayable) return
     const video = videoRef.current
     if (!video) return
+    pendingSeekRef.current = null
     setPlayError(false)
     setPlaying(false)
     setLoadingVideo(true)
@@ -158,6 +192,7 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
 
   const resetSelection = () => {
     closeFullscreen()
+    pendingSeekRef.current = null
     setSelectedKey(null)
     setPlaying(false)
     setLoadingVideo(false)
@@ -190,6 +225,29 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
       showToast('영상 준비 중이에요')
     }
   }
+
+  /** 장면(챕터) 버튼 — 누른 시각으로 옮기고, 멈춰 있으면 이어서 재생한다 */
+  const jumpToChapter = useCallback((start: number) => {
+    const video = videoRef.current
+    if (!video) return
+    const target = Number.isFinite(start) && start > 0 ? start : 0
+    if (video.readyState === 0) {
+      /* 아직 영상 정보가 안 왔으면 metadata 가 올 때 옮긴다 */
+      pendingSeekRef.current = target
+      return
+    }
+    try {
+      video.currentTime = target
+    } catch {
+      pendingSeekRef.current = target
+      return
+    }
+    setCurrentTime(target)
+    if (video.paused || video.ended) {
+      const attempt = video.play()
+      if (attempt && typeof attempt.catch === 'function') attempt.catch(() => undefined)
+    }
+  }, [])
 
   const togglePlayback = useCallback(() => {
     const video = videoRef.current
@@ -266,7 +324,11 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
   }
 
   return (
-    <div data-concept-screen="true" className="screen bg-gradient-to-b from-blue-soft/70 to-white">
+    <div
+      data-concept-screen="true"
+      data-concept-source={videosFromServer ? 'server' : 'seed'}
+      className="screen bg-gradient-to-b from-blue-soft/70 to-white"
+    >
       <header className="sticky top-0 z-20 border-b border-blue-line/70 bg-white/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur lg:px-8">
         <div className="mx-auto flex w-full max-w-6xl items-center gap-2">
           <button
@@ -439,8 +501,19 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
                       setPlayError(false)
                     }}
                     onLoadedMetadata={(event) => {
-                      setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)
+                      const node = event.currentTarget
+                      setDuration(Number.isFinite(node.duration) ? node.duration : 0)
                       setLoadingVideo(false)
+                      const pending = pendingSeekRef.current
+                      if (pending !== null) {
+                        pendingSeekRef.current = null
+                        try {
+                          node.currentTime = pending
+                          setCurrentTime(pending)
+                        } catch {
+                          /* 옮기지 못하면 처음부터 재생 */
+                        }
+                      }
                     }}
                     onLoadedData={() => setLoadingVideo(false)}
                     onCanPlay={() => setLoadingVideo(false)}
@@ -593,6 +666,34 @@ export function ConceptVideoScreen({ student, onBack }: ConceptVideoScreenProps)
                         ? '영상을 누르면 전체화면으로 커져요. 전체화면에서 다시 누르면 멈추거나 이어서 재생돼요.'
                         : '이 단원의 개념 영상은 아직 준비 중이에요. 영상이 올라오면 여기에서 바로 볼 수 있어요.'}
                     </p>
+                    {selectedPlayable && chapters.length > 0 ? (
+                      <div className="mt-3 border-t border-blue-line/70 pt-3" data-concept-chapters="true">
+                        <p className="text-[11.5px] font-bold text-navy/45">장면 바로가기</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {chapters.map((chapter, index) => {
+                            const active = index === activeChapterIndex
+                            return (
+                              <button
+                                key={`${chapter.start}-${index}`}
+                                type="button"
+                                onClick={() => jumpToChapter(chapter.start)}
+                                data-chapter-index={index}
+                                data-chapter-active={active ? 'true' : 'false'}
+                                aria-current={active ? 'true' : undefined}
+                                className={`flex min-h-[44px] items-center gap-1.5 rounded-2xl border px-3 py-1.5 text-left text-[12.5px] font-bold transition active:scale-[0.97] ${
+                                  active
+                                    ? 'border-navy bg-navy text-white'
+                                    : 'border-blue-line bg-blue-soft/50 text-navy/75'
+                                }`}
+                              >
+                                <span className="tabular opacity-70">{formatTime(chapter.start)}</span>
+                                <span className="break-keep">{chapter.title}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
                   </>
                 ) : (
                   <>
