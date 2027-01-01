@@ -2083,3 +2083,46 @@ x = 2
 - 같은 날 **21:32 에 같은 문제를 한 번 더 올린 질문 `c744cb40-1a9a-4fc9-8c83-22d1accbbced`** 의 풀이에는 아직 `y = 3√2` 가 남아 있다(이번 지시는 21:42 질문 하나였고, 지시대로 다른 질문은 건드리지 않았다). 필요하면 같은 방법(비우고 재호출)으로 다시 만들면 된다.
 - 근호·이차방정식 금지는 **프롬프트 지침**이라 모델이 어기면 그 글이 그대로 저장된다. 계속 어기면 서버가 `√`·이차방정식이 있는 답을 한 번 더 고쳐 쓰게 하는 장치(재요청)가 다음 후보다 — 지금은 60초 상한 때문에 재요청을 늘리는 데 신중해야 한다.
 - 훈출(`hoonmath-app`)의 AI 풀이는 별도 저장소·별도 프롬프트라 이번에 손대지 않았다.
+
+## 48. 🎬 훈개 — R2 chapters.json 자동 연동 + 장면(챕터) 바로가기 (2027-01-01)
+
+### 48-1. 배경
+원장님 질문 **"선오공반영은자동인가"** → R2 `chapters.json` 을 런타임에 읽어 자동 반영하는 구조를 제안 → **"ㅇㅇ"** 승인.
+그 전까지 `src/data/conceptVideos.json` 은 초5-1 6단원이 `videoUrl: ""`·`ready: false` 인 빈 시드뿐이어서 훈개 탭에 영상이 하나도 없었다.
+
+### 48-2. CORS 확인 — R2 는 브라우저에서 직접 못 읽는다
+`curl -I -H "Origin: https://sunogong.vercel.app" https://pub-a876c4a3e999431b9093eb053deeeb11.r2.dev/chapters.json`
+→ `200`, 응답에 **`Access-Control-Allow-Origin` 없음**. `OPTIONS` 사전 요청은 **`403 Forbidden`**.
+그래서 브라우저가 R2 chapters.json 을 직접 `fetch` 하면 CORS 로 막힌다 → **같은 주소의 Vercel 함수가 서버에서 대신 읽어 넘겨주는 방식**으로 우회했다(서버는 CORS 와 무관).
+
+### 48-3. 어떻게 동작하나
+1. 학생이 「훈개」를 열면 `/api/hungae-chapters` 를 한 번 부른다 (Vercel 함수 → R2 chapters.json → `{ version, videos }`).
+2. 응답을 학년·학기·단원 목록으로 바꿔 보여 준다 — R2 `course` 코드(`e1-1` = 초1·1학기 … `m3-2` = 중3·2학기)를 학년으로, `videoUrl` 이 있으면 재생 가능, `duration`·`chapters` 도 함께 읽는다.
+3. 호출이 실패하면(오프라인·R2 장애·배포 전) **번들된 `src/data/conceptVideos.json`(R2 와 같은 99개 전체 시드)** 으로 조용히 이어서 동작한다. 화면 뿌리 `data-concept-source` 가 `server` / `seed` 로 어느 쪽인지 보여 준다.
+4. **자동 반영**: R2 chapters.json 이 바뀌면(영상 추가·제목 수정) 따로 배포하지 않아도 CDN 캐시(60초)가 지나면 다음 접속부터 새 목록이 보인다. (`api/hungae-chapters.ts` 의 `Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=600`)
+5. **장면 바로가기**: `chapters` 가 있는 영상(99개 중 49개 — 초1·초2·중1·중2·중3 전부, 초5-1 5단원 포함)은 영상 아래 카드에 「장면 바로가기」 버튼이 나온다. 누르면 `video.currentTime = start` 로 이동해 이어서 재생하고, 지금 재생 중인 장면이 진한 색으로 표시된다. 영상이 아직 안 열렸으면 metadata 가 오면 그때 옮긴다.
+
+### 48-4. 바뀐 파일
+- `api/hungae-chapters.ts`(새) — GET 프록시(다른 모듈 import 없음). R2 를 못 읽으면 `502 { ok:false, error:'upstream_failed' }`, GET/HEAD 외엔 `405`.
+- `src/lib/conceptVideos.ts` — `parseConceptChaptersPayload()`·`fetchConceptVideosFromServer()`·`bundledConceptVideos()`·`filterConceptVideos()` 추가, `ConceptVideo` 에 `duration?`·`chapters?` 확장. 응답이 JSON 인지 먼저 확인한다(모르는 `/api` 주소는 `index.html` 이 200 으로 온다).
+- `src/student/ConceptVideoScreen.tsx` — 열릴 때 서버 목록 시도(실패 시 시드 유지), 장면 바로가기 버튼·현재 장면 강조.
+- `src/data/conceptVideos.json` — 최신 R2 `chapters.json`(version 3)의 **99개 전체**를 시드로. 초1~2 23개(v1 URL) + 초3~중3 76개(v2 URL), 영상 길이·챕터 포함.
+- `tools/lib-test.ts` — 훈개 단위 검사 **27건** 추가(시드 99개·학년별 단원 수·R2 변환·정렬·거르기·서버 소스·폴백 구조).
+
+### 48-5. 검증 (커밋 `229b393` · Vercel 자동 배포)
+- `npm run build`(`tsc -b` 포함) 통과 · 단위 **1,179건** 전부 통과 · `ssr-smoke` **ALL SCREENS RENDERED**.
+- 배포 확인: `https://sunogong.vercel.app` 새 번들 **`index-BNpmqNJR.js`**, `GET /api/hungae-chapters` → `200 application/json`, `{ version: 3, videos: 99개 }`, `POST` → `405`. Vercel CDN 이 캐시(`age`·`x-vercel-cache: STALE`)해 주는 것도 확인.
+- **실서비스 스모크**(360×780 안드로이드 크롬, 지빈이 코드 `3733`, `/workspace/work/sunogong/.tmp/hungae/prod_check.py`) **17건 전부 통과** · 콘솔 에러 0건:
+  - 훈개 열기 → `data-concept-source="server"`(R2 자동연동 목록)
+  - **초5-1**: 6개 단원 모두 재생 가능(`준비 중` 배지 0개) · 1단원 「자연수의 혼합 계산」 → `v2/hungae-5-1-unit1-v2.mp4` 재생(1280×720, 119.3초, `readyState 4`)
+  - **초1-1**: 5개 단원 · 1단원 「9까지의 수」 → `1-1-unit1.mp4` 재생(108.8초) · 장면 5개(`0:00 생각해 보기`…`1:35 연결과 정리`) · `0:21 개념` 누르면 `currentTime 22.2`·활성 표시 `2`
+  - **중1-1**: 4개 단원 · 1단원 「소인수분해」 → `v2/hungae-m1-1-unit1-v2.mp4` 재생(312.9초) · 장면 8개
+  - **중3-2** 6개 단원까지 재생 가능 · 360px 가로 넘침 없음(`scrollWidth 360`)
+- **폴백**(로컬 dist 에서 `/api/hungae-chapters` 차단) → `data-concept-source="seed"`, 초5-1 6개 단원 그대로 재생 가능.
+- 스크린샷: `downloads/sunogong-hungae-prod-cho5-1-list.png` · `sunogong-hungae-prod-cho5-1-play.png` · `sunogong-hungae-prod-cho1-1-chapter.png` · `sunogong-hungae-prod-jung1-1.png`.
+
+### 48-6. 알아 둘 것
+- 다른 학생용 경로·데이터·DB 는 건드리지 않았다(바뀐 파일은 훈개 관련 5개뿐).
+- R2 버킷에 나중에 CORS 를 걸어 주면 `/api/hungae-chapters` 를 거치지 않고 직접 읽는 방식으로 더 줄일 수 있지만, 지금 구조도 학생 화면 입장에선 같은 주소 한 번 호출이라 차이가 없다(CDN 캐시 덕에 R2·함수 호출은 1분에 최대 1번).
+- 챕터가 없는 영상(초3~초6 대부분·중2-1 3개 단원)은 장면 버튼 칸 자체가 안 나온다. 나중에 R2 chapters.json 에 챕터를 채우면 자동으로 나타난다.
+- 5-1-unit5(분수의 덧셈과 뺄셈)는 R2 에 챕터가 18개라 버튼이 여러 줄로 나온다.
